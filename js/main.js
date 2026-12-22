@@ -15,6 +15,7 @@
     if (MX.Practice) MX.Practice.hide();
     if (MX.PenTest) MX.PenTest.hide();
     if (MX.Notes) MX.Notes.hide();
+    if (MX.Chant) MX.Chant.hide();
     MX.Model.flushAll();
     var layer = MX.layer();
     layer.innerHTML = '';
@@ -50,6 +51,11 @@
         case 'search': MX.Screens.search(el, r.query); break;
         case 'notes': MX.Notes.show(el, r.arg, r.arg2 || 'main', r.query); break;
         case 'custom': MX.Screens.custom(el, r.arg); break;
+        case 'chant':
+          if (!r.arg) MX.Chant.list(el);
+          else if (r.arg === 'name') guard(el, MX.Chant.counter(el, r.arg2));
+          else guard(el, MX.Chant.reader(el, r.arg, r.arg2));
+          break;
         case 'settings': MX.Screens.settings(el); break;
         case 'archives': MX.Screens.archives(el, r.arg, r.arg2); break;
         case 'works': MX.Screens.works(el, r.query); break;

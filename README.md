@@ -116,6 +116,14 @@ Home is a bookshelf: **continue writing** (jumps to your first empty cell), **fa
 ### Section notes 解說
 82 of the 85 texts have per-section notes: summary, plain-language translation, key lines, glossary, background. They show after you finish a section (can be turned off). **Side-by-side mode** keeps the summary and glossary next to (landscape) or below (portrait) the writing area. The notes are AI-assisted, for study only.
 
+### Chanting 誦經 · 念佛
+For reading aloud, no writing: the black 誦經 button on the home screen, or 誦讀 on a sutra's page. Tap a sutra and go.
+- **Easy to read:** large type (24 to 120 px, A− / A+ always on screen), vertical or horizontal, 繁 or 简. A phrase is never cut by the end of a line or page unless it is longer than one.
+- **Easy to flip:** tap, swipe, volume keys or big buttons; the footer shows the first phrase of the next page, so your voice can go on while the screen turns. Optional automatic page turning at your own pace.
+- **Readings:** 粵拼 or 拼音 beside the difficult characters (般若, 南無 …), all of them, or none. They were compiled with AI help and compared with published texts where we found any; the Cantonese of the two mantras has no such source. Please report mistakes.
+- **Rounds** (1 to 108, or unlimited), optional opening and closing verses (開經偈, 回向偈 …), your place and your tally per sutra.
+- **念佛 counter:** a Buddha's or bodhisattva's name in very large type; tap anywhere to count, 108 to a round.
+
 ### Stroke order 筆順
 Double-tap a cell with a finger (設定 → 雙擊看筆順; pen mode only, with palm rejection), or press the 筆順 button. A popup shows a coarse, e-ink-friendly 4-step animation with stroke numbers and direction arrows; replay, step and speed controls included. Data comes from hanzi-writer-data and follows the **mainland standard**, so some Traditional characters may differ from the Taiwan standard. A few rare characters (mostly 詩經 and 楚辭 variants) have no data and show 「找不到筆順資料」.
 
@@ -278,6 +286,7 @@ Fonts are subsets with only the needed characters, renamed MoUKai / MoTWKai / Mo
 
 From the [Releases](https://github.com/chitintim/chinese-handwriting-app/releases) tags.
 
+- **v0.13.0** **誦經 · 念佛, a chanting mode**: read six sutras and mantras aloud in large type, with lines and pages that keep phrases whole, easy page flips with a preview of the next phrase, 粵拼 / 拼音 for the difficult characters, rounds, opening and closing verses, automatic page turning, and a 念佛 counter with 108 to a round. Your place and tallies stay on the device.
 - **v0.12.1** **白話 band, clearer and smaller**: a small number in the top-right corner of the first character of each sentence on the page matches the numbered entries in the band (the sentence being written is shown inverted; a sentence carried over from the previous page reads "…n"), so it is plain which line of the grid each 白話 line explains. The band takes less of the writing area (about 14–18% of the height in portrait, 20–24% of the width in landscape), so most layouts keep one more line of cells; the title page now marks the first sentence. The numbers are on screen only, never in exports.
 - **v0.12.0** **白話 beside the text while copying**: switch on 抄寫時並列白話 in 解說 (or the practice settings) and a reading band beside the page shows the plain modern Chinese of each sentence on that page, with the sentence being written marked (English when the notes are in English, 简 for a 简 copy). The band sits on top in portrait and on the left in landscape; the cells keep their size (the page gives up a row or column). All 82 texts with notes are cut into sentences, each with its 白話 and English, reviewed line by line. Never in exports or prints.
 - **v0.11.0** English mode shows the library bilingually: categories, titles, authors and every section title in Chinese with English beside them, and English search. **English 解說 notes** for all 82 texts with notes: summaries, a translation of every section, key lines and glossary terms in Chinese with their English, background; checked against the public-domain translations of Legge, Giles, Gemmell and Beal. An English | 中文 switch in the notes.

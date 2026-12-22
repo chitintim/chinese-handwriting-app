@@ -96,6 +96,7 @@
   // ---- 白話 beside the text: library/notes/bai/<textId>.json (docs/BAIHUA.md), listed by `bai: true` in the manifest. Per section the sentences in order, each with the number of cells (CJK
   // characters) of its original, which is all the practice view needs to find the sentences of a page: {start, n, zh, simp, en}. The original itself is not kept (the cells have it).
   var baiCache = {};
+  var chantCache = {};
   function normBai(raw) {
     var secs = {};
     Object.keys((raw && raw.sections) || {}).forEach(function (id) {
@@ -117,6 +118,8 @@
     notesIdx: {},            // {textId: {sectionId: true}} from library/notes/manifest.json
     notesEn: {},             // {textId: true}: texts that also have an English file library/notes/en/<id>.json (manifest `en: true`)
     notesBai: {},            // {textId: true}: texts with a 白話 file library/notes/bai/<id>.json (manifest `bai: true`)
+    chantIdx: {},            // {textId: true}: texts with readings, library/chant/<id>.json
+    chantRites: false,       // library/chant/rites.json exists
     dual: dual,
 
     load: async function () {
@@ -126,6 +129,7 @@
       L.index = bundled;
       L.applyOta();
       await L.loadNotesManifest();
+      await L.loadChantManifest();
       return L.index;
     },
     loadNotesManifest: async function () {
@@ -142,6 +146,29 @@
         });
       } catch (e) { L.notesIdx = {}; L.notesEn = {}; L.notesBai = {}; }       // no notes shipped (or offline without a cache): the app works without
       return L.notesIdx;
+    },
+    // ---- 誦經 (docs/CHANT.md): library/chant/manifest.json (written by the build) lists the texts with readings and says whether rites.json exists
+    loadChantManifest: async function () {
+      L.chantIdx = {}; L.chantRites = false; chantCache = {};
+      try {
+        var m = await fetchJson('library/chant/manifest.json');
+        (m && m.texts || []).forEach(function (t) { if (t && t.id) L.chantIdx[t.id] = true; });
+        L.chantRites = !!(m && m.rites);
+      } catch (e) { L.chantIdx = {}; L.chantRites = false; }
+    },
+    hasChant: function (textId) { return !!L.chantIdx[textId]; },
+    chantIds: function () { return Object.keys(L.chantIdx); },
+    // the readings of a text ({id, sections: {sid: {py, jy, hard}}}), null when it has none
+    getChant: async function (textId) {
+      if (!L.hasChant(textId)) return null;
+      if (!chantCache[textId]) chantCache[textId] = await fetchJson('library/chant/' + encodeURIComponent(textId) + '.json');
+      return chantCache[textId];
+    },
+    // 前後加誦 and the names of the 念佛 counter, null when there is no rites.json
+    getRites: async function () {
+      if (!L.chantRites) return null;
+      if (!chantCache['rites']) chantCache['rites'] = await fetchJson('library/chant/rites.json');
+      return chantCache['rites'];
     },
     // true when a 解說 exists for the section (sectionId omitted: for any section of the text)
     hasNotes: function (textId, sectionId) {

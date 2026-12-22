@@ -29,7 +29,7 @@
     if (backHash) top.appendChild(h('button', { text: MX.t('返回'), class: 'backbtn', 'data-act': 'back', onclick: function () { location.hash = backHash; } }));
     top.appendChild(h('h1', { class: 'grow' }, [typeof title === 'string' ? title : Lib.bi(title, true)]));       // title: a string, or a library name (the English interface adds the English below)
     top.appendChild(MX.langToggle());       // 繁 / 简 / EN: on every screen, right after the title (the screen's own buttons stay at the right edge)
-    if (extra) extra.forEach(function (n) { top.appendChild(n); });
+    if (extra) extra.forEach(function (n) { if (n) top.appendChild(n); });
     el.appendChild(top);
     if (crumbs && crumbs.length) el.appendChild(crumbRow(crumbs));
     root.appendChild(el);
@@ -213,6 +213,12 @@
     return c;
   }
 
+  // 誦讀: only for a text with readings; opens the reader at that section
+  function chantButton(textId, sectionId) {
+    if (!Lib.hasChant(textId)) return null;
+    return h('button', { type: 'button', class: 'chantgo', 'data-act': 'chant-read', text: MX.t('誦讀'), onclick: function () { location.hash = H('chant', textId, sectionId); } });
+  }
+
   // title of "text · section" for a multi-section text, filled in once the text is loaded
   function refineTitle(row, textId, sectionId) {
     Lib.getText(textId).then(function (t) {
@@ -268,7 +274,12 @@
 
   // ------------------------------------------------------------------ home
   S.home = function (root, query) {
+    // 誦經 · 念佛 (reading aloud, js/chant.js), in black: a button of the top bar, where it takes no height from the shelves; on a phone and in EN on a narrow tablet the bar is full:
+    // there it is the first tile of 書庫
+    var toChant = { type: 'button', 'data-act': 'chant', 'aria-label': MX.t('誦經 · 念佛'), onclick: function () { location.hash = '#/chant'; } };
+    var chantInBar = !MX.Device.isPhone() && (!MX.I18n.isEn() || window.innerWidth >= 800);
     var el = screen(root, MX.t('墨字帖'), null, [
+      chantInBar ? h('button', Object.assign({ class: 'on', text: MX.t('誦經') }, toChant)) : null,
       h('button', { text: MX.t('搜尋'), 'data-act': 'search', onclick: function () { location.hash = '#/search'; } }),
       h('button', { text: MX.t('筆測'), 'data-act': 'pentest', onclick: function () { location.hash = '#/pentest'; } }),
       h('button', { text: MX.t('設定'), 'data-act': 'settings', onclick: function () { location.hash = '#/settings'; } })
@@ -343,6 +354,9 @@
     // 書庫: category tiles
     colB.appendChild(h('div', { class: 'shead' }, [h('h2', { text: MX.t('書庫') })]));
     var tiles = h('div', { class: 'tiles', 'data-role': 'tiles' });
+    if (!chantInBar) {
+      tiles.appendChild(h('button', Object.assign({ class: 'tile on', style: 'font-family:' + uiFont() }, toChant), [h('div', { class: 't', text: MX.t('誦經') }), h('div', { class: 'm', text: MX.t('念佛') })]));
+    }
     Lib.categories().forEach(function (c) {
       var n = Lib.texts(c.id).length, done = 0;
       Lib.texts(c.id).forEach(function (e) { done += Model.doneCount(e.id); });
@@ -531,7 +545,7 @@
         h('div', { class: 'qm', 'data-role': 'qs-meta', text: meta }),
         h('div', { class: 'qline', 'data-role': 'qs-choices', text: cfgLine(d) })
       ].concat(MX.Form.inputRow() || [])),
-      h('div', { class: 'qbtns btnrow' }, [go, h('button', { class: 'qadjust', 'data-act': 'qadjust', text: MX.t('調整選項'), onclick: function () { location.hash = H('setup', textId, sec.id); } })])
+      h('div', { class: 'qbtns btnrow' }, [go, h('button', { class: 'qadjust', 'data-act': 'qadjust', text: MX.t('調整選項'), onclick: function () { location.hash = H('setup', textId, sec.id); } }), chantButton(textId, sec.id)])
     ]);
   }
 
@@ -692,6 +706,8 @@
     var inRow = MX.Form.inputRow();          // 書寫工具: asked on every new writing (a global, device-level setting; none on a laptop)
     if (inRow) el.appendChild(inRow);
     var row2 = h('div', { class: 'btnrow secondary' });
+    var cb = chantButton(textId, sectionId);
+    if (cb) row2.appendChild(cb);
     row2.appendChild(MX.favButton(textId, entry.sections > 1 ? sectionId : null, null, true));
     if (Lib.hasNotes(textId, sectionId)) row2.appendChild(h('button', { text: MX.t('解說'), 'data-act': 'notes', onclick: function () { location.hash = H('notes', textId, sectionId); } }));
     row2.appendChild(h('button', { text: MX.t('設為預設'), 'data-act': 'set-default', title: MX.t('把目前的選項設為新字帖的預設'), onclick: function () { Model.setDefaultCfg(d); MX.toast(MX.t('已設為新字帖的預設選項（設定 → 字帖預設）')); } }));

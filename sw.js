@@ -3,11 +3,11 @@
    * moxie-<version>: the app shell (html, css, js, manifest, icon, fonts.css), installed atomically from the network (cache:'reload'), cache-first.
      skipWaiting + clients.claim: a new version takes over at once; the page shows an "update available" card.
    * moxie-data: the library and the font chunks, which outlive app versions.
-       - library/index.json, library/texts/*, library/notes/* (the 解說), library/strokes/* (stroke-order chunks, fetched on demand when a stroke-order popup needs the character), fonts.json: stale-while-revalidate (answer from the cache, refresh it in the background);
+       - library/index.json, library/texts/*, library/chant/* (誦經 readings), library/notes/* (the 解說), library/strokes/* (stroke-order chunks, fetched on demand when a stroke-order popup needs the character), fonts.json: stale-while-revalidate (answer from the cache, refresh it in the background);
        - library/fonts/*.woff2 (content-hashed names, each a unicode-range chunk): cache-first, filled at runtime as pages need them.
      CORE (the library index and the first chunk of every font) is precached so the first offline start works.
    Not cached: the download page (download/), the APK link (cross-origin), apk-www/ and android/ (not part of the app). */
-var CACHE = 'moxie-bca6284d09';
+var CACHE = 'moxie-e757ecbb10';
 var DATA = 'moxie-data';
 var FILES = [
  "./",
@@ -19,6 +19,7 @@ var FILES = [
  "index.html",
  "js/backup.js",
  "js/bai.js",
+ "js/chant.js",
  "js/closing.js",
  "js/device.js",
  "js/draw.js",
@@ -56,6 +57,14 @@ var CORE = [
  "library/index.json",
  "library/notes/manifest.json",
  "library/strokes/manifest.json",
+ "library/chant/amitabha-sutra.json",
+ "library/chant/dabei-zhou.json",
+ "library/chant/diamond-sutra.json",
+ "library/chant/guanyin-pumen.json",
+ "library/chant/heart-sutra.json",
+ "library/chant/manifest.json",
+ "library/chant/rites.json",
+ "library/chant/wangsheng-zhou.json",
  "library/notes/afanggong-fu.json",
  "library/notes/ailian-shuo.json",
  "library/notes/amitabha-sutra.json",
@@ -665,7 +674,7 @@ function skipped(url) {
 }
 function isFontChunk(url) { return url.pathname.indexOf(FONT_DIR) === 0 && /\.woff2$/.test(url.pathname); }
 function isLibraryData(url) {
-  return url.pathname === LIB + 'index.json' || url.pathname.indexOf(LIB + 'texts/') === 0 || url.pathname.indexOf(LIB + 'notes/') === 0 || url.pathname.indexOf(LIB + 'strokes/') === 0 || url.pathname === FONT_DIR + 'fonts.json';
+  return url.pathname === LIB + 'index.json' || url.pathname.indexOf(LIB + 'texts/') === 0 || url.pathname.indexOf(LIB + 'notes/') === 0 || url.pathname.indexOf(LIB + 'strokes/') === 0 || url.pathname.indexOf(LIB + 'chant/') === 0 || url.pathname === FONT_DIR + 'fonts.json';
 }
 
 self.addEventListener('install', function (e) {
