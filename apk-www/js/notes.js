@@ -223,15 +223,16 @@
     return [
       h('div', { class: 'npart', 'data-part': 'hey' }, [
         h('h2', { text: 'Hey, it\'s Tim 👋' }),
-        h('p', { class: 'ntext', text: MX.t('I vibe-coded this while spending a lot of time sitting with my mom in hospital. She\'s been a devoted Buddhist for a very long time (皈依 many years ago), and 抄心經 is close to her heart. I wouldn\'t call myself a Buddhist, more someone slowly learning about it, and this gave me something calm to do while I\'m here.') }),
-        h('p', { class: 'ntext', text: MX.t('A few months ago I\'d got her an e-ink tablet for reading, and sitting beside her it became my 抄經 tablet. It started as "I just want a nice way to 抄心經 on this" and, well, it grew a bit. 😅') }),
-        zhP('嗨，我是 Tim。這個小工具，是我在醫院陪媽媽的日子裡慢慢做出來的。媽媽是虔誠的佛教徒，很多年前已經皈依；我自己不算是佛教徒，只是在慢慢學習。幾個月前買給媽媽看書的電子墨水平板，後來成了我在她身邊抄經的字帖。')
+        h('p', { class: 'ntext', text: MX.t('I vibe-coded this while spending a lot of time sitting with my mom in hospital. She was a devoted Buddhist for a very long time (皈依 many years ago), and 抄心經 was close to her heart. I wouldn\'t call myself a Buddhist, more someone slowly learning about it, and this gave me something calm to do while I was there.') }),
+        h('p', { class: 'ntext', text: MX.t('I\'d got her an e-ink tablet for reading, and sitting beside her it became my 抄經 tablet. It started as "I just want a nice way to 抄心經 on this" and, well, it grew a bit. 😅') }),
+        h('p', { class: 'ntext', text: 'Mom has since passed. This is for her.' }),
+        zhP('嗨，我是 Tim。這個小工具，是我在醫院陪媽媽的日子裡慢慢做出來的。媽媽是虔誠的佛教徒，很多年前已經皈依；我自己不算是佛教徒，只是在慢慢學習。當初買給媽媽看書的電子墨水平板，後來成了我在她身邊抄經的字帖。媽媽已往生，謹以此紀念她。')
       ]),
       h('div', { class: 'npart', 'data-part': 'donate' }, [
         h('h2', { text: MX.t('隨喜 · If you like this app') }),
         h('p', { class: 'ntext', text: 'It\'s free and always will be. If it brings you something, please consider a kind donation to one of these:' }),
         h('div', { class: 'nitem aitem', 'data-role': 'donate-dana' }, [
-          h('p', { class: 'ntext', text: 'Dana-Farber Cancer Institute (Boston) — Mom has been fighting ovarian cancer, and we spent a couple of months at Dana-Farber. You can direct your gift to the Gynecologic Oncology Program.' }),
+          h('p', { class: 'ntext', text: 'Dana-Farber Cancer Institute (Boston) — Mom was treated for ovarian cancer, and we spent a couple of months at Dana-Farber. You can direct your gift to the Gynecologic Oncology Program.' }),
           ext('donate-dana', DANA, 'Dana-Farber · Donate')
         ]),
         h('div', { class: 'nitem aitem', 'data-role': 'donate-wm' }, [
@@ -240,6 +241,10 @@
           h('p', { class: 'ntext', text: '(852) 2411 5111' })
         ]),
         zhP('如果這個小工具對你有幫助，歡迎隨喜捐助以上機構。🙏')
+      ]),
+      h('div', { class: 'npart', 'data-part': 'memory' }, [
+        h('p', { class: 'ntext', text: 'In loving memory of Mom. 🙏' }),
+        h('p', { class: 'ntext', lang: 'zh', 'data-zh': '', text: MX.t('願以此功德，迴向媽媽，往生淨土，花開見佛。') })
       ]),
       h('div', { class: 'nitem aitem', 'data-role': 'about-github' }, [ext('about-github', GITHUB, MX.t('完整介紹 · GitHub'))])
     ];

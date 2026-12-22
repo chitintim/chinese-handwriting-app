@@ -311,8 +311,8 @@
     // the intro card near the top of home, right under the header and notices, in every layout (wide: a two-column card). Black text.
     // Title, a short story (English + 中文), the ask, and two separate big links: 關於與隨喜 (opens the intro dialog) and GitHub. On the 電子紙 tablet the 中文 line comes first and the English one is smaller (keeps the shelves above the fold).
     var compactIntro = !MX.Device.isWide() && !MX.Device.isPhone() && Model.settings.screenType === 'eink';
-    var iEn = h('p', { class: 'ien', lang: 'en', 'data-role': 'intro-en', text: MX.t('Hey, it\'s Tim 👋 I vibe-coded this while sitting with my mom in hospital. She\'s a devoted Buddhist, and 抄心經 is close to her heart. It started as one sutra and grew into a little library of texts to trace.') });
-    var zhText = MX.t('在醫院陪媽媽的日子裡做的小工具，由一篇《心經》開始，慢慢變成一個小字帖庫。');       // '' in EN: the English line says it
+    var iEn = h('p', { class: 'ien', lang: 'en', 'data-role': 'intro-en', text: MX.t('Hey, it\'s Tim 👋 I vibe-coded this while sitting with my mom in hospital. She was a devoted Buddhist, and 抄心經 was close to her heart. She has since passed, and I keep this little library going in her memory. 🙏') });
+    var zhText = MX.t('在醫院陪媽媽的日子裡，由一篇《心經》開始，慢慢做成這個小字帖庫。媽媽已往生，謹以此紀念她。');       // '' in EN: the English line says it
     var iZh = zhText ? h('p', { class: 'izh', lang: 'zh', 'data-role': 'intro-zh', text: zhText }) : null;
     var introEl = h('div', { class: 'intro' + (compactIntro ? ' compact' : ''), 'data-role': 'home-intro' }, [
       h('div', { class: 'i1', 'data-role': 'intro-title', text: MX.t('墨字帖 · 抄經、臨帖的描紅練習') }),

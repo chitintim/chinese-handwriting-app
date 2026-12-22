@@ -4,7 +4,7 @@
 
 I vibe-coded this while spending a lot of time sitting with my mom in hospital.
 
-She's been a devoted Buddhist for a very long time (皈依 many years ago), and 抄心經 is something close to her heart. Me? I wouldn't call myself a Buddhist — more someone slowly learning about it. This gave me something calm to do with my hands (and my brain) while I'm here.
+She was a devoted Buddhist for a very long time (皈依 many years ago), and 抄心經 was something close to her heart. Me? I wouldn't call myself a Buddhist — more someone slowly learning about it. This gave me something calm to do with my hands (and my brain) while I was there.
 
 It started as “I just want a nice way to 抄心經 on my e-ink tablet”. One sutra, simple.
 
@@ -12,18 +12,24 @@ Then my ADHD brain and Claude got involved. A couple of days later there's a ful
 
 Add it to the pile of my countless half finished vibe-coding projects — except this one I actually use.
 
-Funny thing about that tablet: the iReader was actually a gift for Mom a few months ago, back when she could still read. She'd mentioned long reads were getting hard, and I thought an e-ink tablet might help. Now it's the thing I 抄經 on, sitting next to her.
+Funny thing about that tablet: the iReader was actually a gift for Mom, back when she could still read. She'd mentioned long reads were getting hard, and I thought an e-ink tablet might help. It became the thing I 抄經 on, sitting next to her.
 
-嗨，我是 Tim。這個小工具，是我在醫院陪媽媽的日子裡慢慢做出來的。媽媽是虔誠的佛教徒，很多年前已經皈依；我自己不算是佛教徒，只是在慢慢學習。抄抄經、寫寫字，讓我在這裡的時間多了一份安靜。這部 iReader，本來是幾個月前買給媽媽看書用的；現在，它陪我在她身邊抄經。本來只想好好抄一篇《心經》，結果一不小心越做越大……（謝謝 Claude 😅）
+Mom has since passed. This is for her.
 
-*For Mom.* 🙏
+嗨，我是 Tim。這個小工具，是我在醫院陪媽媽的日子裡慢慢做出來的。媽媽是虔誠的佛教徒，很多年前已經皈依；我自己不算是佛教徒，只是在慢慢學習。抄抄經、寫寫字，讓那段時間多了一份安靜。這部 iReader，本來是買給媽媽看書用的；後來，它陪著我在她身邊抄經。本來只想好好抄一篇《心經》，結果一不小心越做越大……（謝謝 Claude 😅）
+
+媽媽已往生，謹以此紀念她。
+
+*In loving memory of Mom.* 🙏
+
+願以此功德，迴向媽媽，往生淨土，花開見佛。
 
 ### If this is useful to you 隨喜 🙏
 
 It's free and always will be. If you'd like to give something back, please consider a kind donation to one of these:
 
-- **[Dana-Farber Cancer Institute](https://danafarber.jimmyfund.org/site/Donation2?df_id=10522&mfc_pref=T&10522.donation=form1)** (Boston) — Mom has been fighting ovarian cancer, and we spent a couple of months at Dana-Farber. The people there are incredible. On that form you can direct your gift to the **Gynecologic Oncology Program** (which covers ovarian cancer).
-- **[西方寺 Western Monastery](https://www.wm.org.hk/)** (荃灣, Hong Kong) — where Mom spent so much of her time 禮佛, back when she could still go. If you're ever in Hong Kong, it's a beautiful, peaceful place to visit — 隨喜 there in person if you like.
+- **[Dana-Farber Cancer Institute](https://danafarber.jimmyfund.org/site/Donation2?df_id=10522&mfc_pref=T&10522.donation=form1)** (Boston) — Mom was treated for ovarian cancer, and we spent a couple of months at Dana-Farber. The people there are incredible. On that form you can direct your gift to the **Gynecologic Oncology Program** (which covers ovarian cancer).
+- **[西方寺 Western Monastery](https://www.wm.org.hk/)** (荃灣, Hong Kong) — where Mom spent so much of her time 禮佛. If you're ever in Hong Kong, it's a beautiful, peaceful place to visit — 隨喜 there in person if you like.
 
 ---
 
@@ -286,6 +292,7 @@ Fonts are subsets with only the needed characters, renamed MoUKai / MoTWKai / Mo
 
 From the [Releases](https://github.com/chitintim/chinese-handwriting-app/releases) tags.
 
+- **v0.13.1** The words on the home card, in 關於與隨喜 and at the top of this page, in memory of Mom.
 - **v0.13.0** **誦經 · 念佛, a chanting mode**: read six sutras and mantras aloud in large type, with lines and pages that keep phrases whole, easy page flips with a preview of the next phrase, 粵拼 / 拼音 for the difficult characters, rounds, opening and closing verses, automatic page turning, and a 念佛 counter with 108 to a round. Your place and tallies stay on the device.
 - **v0.12.1** **白話 band, clearer and smaller**: a small number in the top-right corner of the first character of each sentence on the page matches the numbered entries in the band (the sentence being written is shown inverted; a sentence carried over from the previous page reads "…n"), so it is plain which line of the grid each 白話 line explains. The band takes less of the writing area (about 14–18% of the height in portrait, 20–24% of the width in landscape), so most layouts keep one more line of cells; the title page now marks the first sentence. The numbers are on screen only, never in exports.
 - **v0.12.0** **白話 beside the text while copying**: switch on 抄寫時並列白話 in 解說 (or the practice settings) and a reading band beside the page shows the plain modern Chinese of each sentence on that page, with the sentence being written marked (English when the notes are in English, 简 for a 简 copy). The band sits on top in portrait and on the left in landscape; the cells keep their size (the page gives up a row or column). All 82 texts with notes are cut into sentences, each with its 白話 and English, reviewed line by line. Never in exports or prints.
