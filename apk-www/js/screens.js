@@ -187,6 +187,8 @@
   }
   var CFG_SOURCE = { text: '本篇上次的選項', 'default': '新字帖預設', builtin: '內建預設' };      // keys of the string table (read through MX.t)
   // Start (or continue) a section with the choices d: makes the copy when there is none, otherwise gives it the choices (a section with ink keeps its 字體), and remembers d for the text.
+  // 迴向給 of a copy that begins now: the name in the settings, for a buddhist text only (undefined = none; not stored)
+  function dedFor(txt) { return (txt.category === 'buddhist' && MX.Closing.dedSetting()) || undefined; }
   // Shared by the setup screen and the text page's quick-start panel. Resolves to the copy.
   async function beginCopy(textId, sectionId, d, copy) {
     var txt = await Lib.getView(textId, sectionId), c = copy;
@@ -199,12 +201,14 @@
     }
     if (!c) {
       c = Model.create(textId, d, '', 0, sectionId, Lib.fingerprint(txt, d.script));
+      c.ded = dedFor(txt);
       c.total = MX.Layout.cellsFor(txt, c).length;
       Model.saveMeta(c);
     } else {
       Model.loadInk(c);
       var locked = Model.recount(c) > 0, contentChanged = MX.Model.CONTENT_KEYS.some(function (k) { return c.cfg[k] !== d[k]; });
       c.cfg = assign({}, d);
+      if (!locked) c.ded = dedFor(txt);        // nothing written yet: the 迴向給 of the settings, like a new copy
       if (!locked) { c.fp = Lib.fingerprint(txt, d.script); c.libv = Lib.version(); c.fpAck = undefined; }       // no ink yet: the copy follows the text as it is now
       if (contentChanged && !locked) c.pos = 0;
       c.total = MX.Layout.cellsFor(txt, c).length;
@@ -310,17 +314,25 @@
 
     // the intro card near the top of home, right under the header and notices, in every layout (wide: a two-column card). Black text.
     // Title, a short story (English + 中文), the ask, and two separate big links: 關於與隨喜 (opens the intro dialog) and GitHub. On the 電子紙 tablet the 中文 line comes first and the English one is smaller (keeps the shelves above the fold).
+    // 收起 (remembered on this device, homeIntro:v1) leaves one slim line: the title, 關於與隨喜, 展開.
+    var introMin = MX.Store.get('homeIntro:v1') === 'min';
+    function foldIntro(min) { if (min) MX.Store.set('homeIntro:v1', 'min'); else MX.Store.del('homeIntro:v1'); MX.route(); }
+    var aboutLink = h('a', { class: 'ilink', 'data-act': 'about', href: '#/about', onclick: function (e) { e.preventDefault(); if (MX.Intro) MX.Intro.open(); } }, [MX.t('關於與隨喜'), MX.icon('tri-r', 12)]);
     var compactIntro = !MX.Device.isWide() && !MX.Device.isPhone() && Model.settings.screenType === 'eink';
     var iEn = h('p', { class: 'ien', lang: 'en', 'data-role': 'intro-en', text: MX.t('Hey, it\'s Tim 👋 I vibe-coded this while sitting with my mom in hospital. She was a devoted Buddhist, and 抄心經 was close to her heart. She has since passed, and I keep this little library going in her memory. 🙏') });
     var zhText = MX.t('在醫院陪媽媽的日子裡，由一篇《心經》開始，慢慢做成這個小字帖庫。媽媽已往生，謹以此紀念她。');       // '' in EN: the English line says it
     var iZh = zhText ? h('p', { class: 'izh', lang: 'zh', 'data-role': 'intro-zh', text: zhText }) : null;
-    var introEl = h('div', { class: 'intro' + (compactIntro ? ' compact' : ''), 'data-role': 'home-intro' }, [
+    var introEl = introMin ? h('div', { class: 'intro min', 'data-role': 'home-intro' }, [
+      h('div', { class: 'i1', 'data-role': 'intro-title', text: MX.t('墨字帖 · 抄經、臨帖的描紅練習') }), aboutLink,
+      h('button', { type: 'button', class: 'ilink ifold', 'data-act': 'intro-more', 'aria-expanded': 'false', text: MX.t('展開'), onclick: function () { foldIntro(false); } })
+    ]) : h('div', { class: 'intro' + (compactIntro ? ' compact' : ''), 'data-role': 'home-intro' }, [
       h('div', { class: 'i1', 'data-role': 'intro-title', text: MX.t('墨字帖 · 抄經、臨帖的描紅練習') }),
       h('div', { class: 'ibodies' }, compactIntro ? [iZh, iEn] : [iEn, iZh]),
       h('div', { class: 'i3', 'data-role': 'intro-ask', 'data-zh': '', text: MX.t('Free, always. If you like it, please consider a kind donation to Dana-Farber, or a visit to 西方寺 — 如覺得有用，歡迎隨喜。') }),
       h('div', { class: 'i4', 'data-role': 'intro-links' }, [
-        h('a', { class: 'ilink', 'data-act': 'about', href: '#/about', onclick: function (e) { e.preventDefault(); if (MX.Intro) MX.Intro.open(); } }, [MX.t('關於與隨喜'), MX.icon('tri-r', 12)]),
-        h('a', { class: 'ilink', 'data-act': 'github', href: GITHUB_URL, target: '_blank', rel: 'noopener', text: 'GitHub' })
+        aboutLink,
+        h('a', { class: 'ilink', 'data-act': 'github', href: GITHUB_URL, target: '_blank', rel: 'noopener', text: 'GitHub' }),
+        h('button', { type: 'button', class: 'ilink ifold', 'data-act': 'intro-less', 'aria-expanded': 'true', text: MX.t('收起'), onclick: function () { foldIntro(true); } })
       ])
     ]);
     el.appendChild(introEl);
@@ -632,7 +644,7 @@
     // Layout of this screen: title (+ section) and the size estimate, ONE big start button right under them (繼續上次 + a quieter 重新開始 when there is ink),
     // the two essentials (字體, 模式), the small links, and a collapsed 進階選項 (everything else; open/closed is remembered per device, static, no animation).
     var info = h('div', { class: 'note scount', 'data-role': 'cellcount' });
-    function cellsOf(txt) { return MX.Layout.cellsFor(txt, { cfg: d, createdAt: copy ? copy.createdAt : Date.now() }); }
+    function cellsOf(txt) { return MX.Layout.cellsFor(txt, { cfg: d, createdAt: copy ? copy.createdAt : Date.now(), ded: locked ? copy.ded : dedFor(txt) }); }
     var viewP = Lib.getView(textId, sectionId);
     viewP.then(function (v) {
       if (!el.parentNode) return;

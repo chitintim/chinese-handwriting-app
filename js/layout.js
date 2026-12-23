@@ -6,7 +6,9 @@
 
   // Build the cell sequence for a copy: title cells (cfg.title), the body, the legacy 迴向 verse inside the body (cfg.closing, old copies), then the 落款 lines (sig = array of
   // strings, one per line, see Closing.signLines). A cell's position in this array is its index (pages, focus, `pos`); its ink is stored under its KEY, which never
-  // shifts when other parts are switched on or off: title cell i = 't<i>', body cell n = '<n>', 落款 cell i = 's<i>'.
+  // shifts when other parts are switched on or off: title cell i = 't<i>', body cell n = '<n>', 落款 cell i = 's<i>'. The 迴向給 line (lines.ded = its index) stands in the middle of the
+  // 落款 but has keys of its own, 's<500 + i>': adding it, or changing any other line,
+  // moves no stroke.
   function buildCells(text, cfg, sig) {
     var script = cfg.script === 'simp' ? 'simp' : 'trad';
     var cells = [], nb = 0, nt = 0, ns = 0;
@@ -27,9 +29,16 @@
     addSection(text.body[script], 'body', false);
     if (cfg.closing) addSection(MX.Closing.verse[script], 'body', false);
     var lines = typeof sig === 'string' ? (sig ? [sig] : []) : (sig || []);
-    if (cfg.sign) lines.forEach(function (ln, j) {
-      Array.from(ln).forEach(function (c) { if (!/\s/.test(c)) cells.push({ ch: c, sec: 'sign', punct: '', line: j, key: 's' + (ns++) }); });
-    });
+    if (cfg.sign) {
+      var ded = lines.ded === undefined ? -1 : lines.ded, nd = MX.Closing.DED_KEY;
+      lines.forEach(function (ln, j) {
+        Array.from(ln).forEach(function (c) {
+          if (/\s/.test(c)) return;
+          if (j === ded) cells.push({ ch: c, sec: 'sign', punct: '', line: j, key: 's' + (nd++), ded: true });
+          else cells.push({ ch: c, sec: 'sign', punct: '', line: j, key: 's' + (ns++) });
+        });
+      });
+    }
     return cells;
   }
   // the cells of a copy of `text` (view) with the 落款 its settings give

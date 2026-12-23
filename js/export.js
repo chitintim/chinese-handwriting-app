@@ -98,8 +98,8 @@
       format: o.format === 'scroll' && dir === 'v' ? 'scroll' : (o.format === 'pages' ? 'pages' : 'sheet'),
       paper: o.paper === 'white' ? 'white' : 'xuan',
       rules: ['zhu', 'wu', 'mi', 'none'].indexOf(o.rules) >= 0 ? o.rules : 'zhu',
-      border: !!o.border, title: o.title !== false, sign: o.sign !== undefined ? !!o.sign : !!name, seal: o.seal !== undefined ? !!o.seal : !!name,
-      hui: o.hui !== undefined ? !!o.hui : !!st.sigHui, dateStyle: pick(o.dateStyle !== undefined ? o.dateStyle : st.sigDate, ['gz', 'ce', 'none'], 'gz'),
+      border: !!o.border, title: o.title !== false, sign: o.sign !== undefined ? !!o.sign : !!name || (bud && !!cp.copy.ded), seal: o.seal !== undefined ? !!o.seal : !!name,
+      hui: o.hui !== undefined ? !!o.hui : !!st.sigHui, ded: bud && o.ded !== false ? Closing.dedOf(cp.copy.ded) : null, dateStyle: pick(o.dateStyle !== undefined ? o.dateStyle : st.sigDate, ['gz', 'ce', 'none'], 'gz'),
       suffix: pick(o.suffix !== undefined ? o.suffix : st.sigWord, bud ? Closing.SUFFIX_KEYS : ['shu', 'lin'], bud ? 'jing' : 'shu'), buddhist: bud, dizi: st.sigDizi !== false,
       sealStyle: o.sealStyle === 'red' ? 'red' : 'white', punct: !!o.punct && cfg.punct === 'show', tpl: !!o.tpl, out: o.out === 'pdf' || o.out === 'print' ? o.out : 'png',
       date: +o.date || copyDate(cp.copy), font: o.font || st.tplFont, res: RES_PX[o.res] ? o.res : 'print'
@@ -138,11 +138,12 @@
       if (T.length && hasInk(cp, T)) U.title = T.map(function (k) { return { i: k }; });
       else U.title = chars(cp.text.title[d.script] || cp.text.title.trad || '');
     }
+    if (!d.ded) G = G.filter(function (k) { return !cells[k].ded; });
     if (d.sign) {
       if (G.length && hasInk(cp, G)) U.sig.hand = G.map(function (k) { return { i: k }; });
       else {
         // the same lines the practice 落款 cells show (Closing.signLines); the closing verse of an old copy is already in its body
-        Closing.signLines({ script: d.script, name: d.name, date: d.date, buddhist: d.buddhist, style: d.dateStyle, word: d.suffix, dizi: d.dizi, hui: d.hui && !cp.copy.cfg.closing })
+        Closing.signLines({ script: d.script, name: d.name, date: d.date, buddhist: d.buddhist, style: d.dateStyle, word: d.suffix, dizi: d.dizi, hui: d.hui && !cp.copy.cfg.closing, ded: d.ded })
           .forEach(function (ln) { U.sig.text.push(chars(ln)); });
       }
     }
@@ -1057,6 +1058,7 @@
           row('dateStyle', MX.t('日期'), [['gz', MX.t('干支年')], ['ce', MX.t('公元年')], ['none', MX.t('不寫')]], d.dateStyle);
           row('suffix', d.buddhist ? MX.t('敬語') : MX.t('署款'), d.buddhist ? Closing.SUFFIX_KEYS.map(function (k) { return [k, Closing.suffix('trad', k)]; }) : [['shu', MX.t('書')], ['lin', MX.t('臨')]], d.suffix);
           if (!cfg.closing && d.buddhist) row('hui', MX.t('迴向'), onoff, d.hui);
+          if (d.buddhist && Closing.dedOf(ui.cp.copy.ded)) row('ded', MX.t('迴向給'), onoff, !!d.ded);
         }
         if (d.name) {
           row('seal', MX.t('印章'), onoff, d.seal);

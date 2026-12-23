@@ -1103,6 +1103,7 @@
     if (!S) return;
     var api;
     // The same groups, in the same order, as the settings screen (Form.GROUPS): the sample and the options of each. 這一遍 = the choices of this 字帖; 所有字帖 = app settings.
+    var dedTyped = false;
     var ctx = {
       st: settings(), cfg: S.cfg, scope: MX.t('這一遍'), noContent: true, samples: [], boxes: [],
       onCfg: function (k) {
@@ -1115,8 +1116,16 @@
       custom: { bai: function () { return MX.Bai.has(S.copy.textId) ? MX.Bai.row(baiChanged) : null; }, sign: function () {
         var sb = MX.Form.signBlock(settings(), S.cfg, S.text.category === 'buddhist', function (k) {
           if (k === 'sign') { Model.saveMeta(S.copy); Model.saveTextCfg(S.copy.textId, S.cfg); }
+          else if (k === 'dedTo' || k === 'dedWish') Model.saveMeta(S.copy);
           else Model.saveSettings();
-          if (k === 'name') rebuildLater(); else rebuildCells();
+          if (k === 'name' || k === 'dedTo') rebuildLater(); else rebuildCells();
+        }, {          // 迴向給 belongs to this copy: another name later does not touch the copies already dedicated. A first name also becomes the one new copies begin with.
+          get: function () { return S.copy.ded || null; },
+          set: function (v) {
+            var d = MX.Closing.dedOf(v), st = settings();
+            S.copy.ded = d || undefined;
+            if (d && (!MX.Closing.dedSetting() || dedTyped)) { dedTyped = true; st.dedTo = d.to; st.dedWish = d.wish; Model.saveSettings(); }
+          }
         });
         ctx.boxes.push(sb);
         return sb;

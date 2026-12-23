@@ -10,6 +10,7 @@
     edgeBottom: '3.5', edgeSide: (MX.Device && MX.Device.env().ios) ? '2' : '1',     // iOS: keep the cells clear of Safari's edge-swipe-back
     screenType: '', exp: null, libScript: 'trad',
     sigDate: 'gz', sigWord: '', sigDizi: true, sigHui: false,
+    dedTo: '', dedWish: 'pure',       // 迴向給: a name (private, optional) and the wish; see Closing.dedOf
     autoNotes: true, sideNotes: false, strokeTap: true, strokeSpeed: 'mid',
     layoutMode: 'auto', inputMode: 'auto', phoneAuto: true, lowLat: 'auto',
     uiLang: '',               // interface language (docs/SPEC.md revision 22): 'trad' | 'simp' | 'en'; device-level (kept out of a backup like inputMode); '' = not chosen yet (first start detects it)
@@ -49,7 +50,7 @@
     return t;
   }
   var META = ['id', 'textId', 'sectionId', 'status', 'createdAt', 'updatedAt', 'cfg', 'signStr', 'pos', 'activeMs',
-    'filled', 'total', 'completedAt', 'archivedAt', 'bodyN', 'nTitle', 'nSign', 'keyv', 'fp', 'fpAck', 'libv'];
+    'filled', 'total', 'completedAt', 'archivedAt', 'bodyN', 'nTitle', 'nSign', 'keyv', 'fp', 'fpAck', 'libv', 'ded', 'nDed'];       // ded = 迴向給 of this copy {to, wish} (Closing.dedOf), taken from the settings when the copy is made
 
   var M = MX.Model = {
     CONTENT_KEYS: CONTENT_KEYS, CFG_KEYS: CFG_KEYS, normCfg: normCfg, DEF_CFG: DEF_CFG, DEF_SETTINGS: DEF_SETTINGS,
@@ -361,16 +362,16 @@
     // Cells that hold ink, among the cells the copy has now (body 0..bodyN-1, title t0.. when enabled, 落款 s0.. when enabled). With `cells` (the current cell list)
     // the sizes are refreshed first: total = body + title + 落款 cells that exist, so a switched-off title / 落款 does not count toward completion.
     recount: function (c, cells) {
-      var n = 0, nb = c.total, nt = 0, ns = 0, hasT = false;
+      var n = 0, nb = c.total, nt = 0, ns = 0, nd = 0, D = MX.Closing.DED_KEY;
       if (cells) {
         nb = 0;
-        cells.forEach(function (x) { if (x.sec === 'title') nt++; else if (x.sec === 'sign') ns++; else nb++; });
-        c.bodyN = nb; c.nTitle = nt; c.nSign = ns; c.total = cells.length;
-      } else if (c.bodyN !== undefined) { nb = c.bodyN; nt = c.nTitle || 0; ns = c.nSign || 0; }
+        cells.forEach(function (x) { if (x.sec === 'title') nt++; else if (x.ded) nd++; else if (x.sec === 'sign') ns++; else nb++; });
+        c.bodyN = nb; c.nTitle = nt; c.nSign = ns; c.nDed = nd || undefined; c.total = cells.length;
+      } else if (c.bodyN !== undefined) { nb = c.bodyN; nt = c.nTitle || 0; ns = c.nSign || 0; nd = c.nDed || 0; }
       Object.keys(c.ink || {}).forEach(function (k) {
         if (!c.ink[k].length) return;
         var t = k.charAt(0), i = +k.slice(1);
-        if (t === 't') { if (i < nt) n++; } else if (t === 's') { if (i < ns) n++; } else if (+k < nb) n++;
+        if (t === 't') { if (i < nt) n++; } else if (t === 's') { if (i >= D ? i - D < nd : i < ns) n++; } else if (+k < nb) n++;
       });
       c.filled = n;
       return n;

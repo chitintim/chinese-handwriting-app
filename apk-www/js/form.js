@@ -80,7 +80,8 @@
     // 署名 + 落款 block: the name (any script, as typed; the one name used by 落款 and the 印章), and how the 落款 is written. st = the settings object (name, sigDate, sigWord,
     // sigDizi, sigHui), cfg = the copy's config (adds the per-copy 落款 on/off row; null in the app settings), buddhist = true / false for a text of that kind, null = not known (all rows).
     // onChange(k) after every change. Date = the copy's start date, fixed when the copy was made.
-    signBlock: function (st, cfg, buddhist, onChange) {
+    // ded (optional) = {get() -> {to, wish} | null, set(v)}: where 迴向給 is kept (the copy, on the practice sheet); default: the settings.
+    signBlock: function (st, cfg, buddhist, onChange, ded) {
       var box = h('div', { 'data-role': 'sign-block' }), ch = function (k) { if (onChange) onChange(k); };
       var inp = h('input', { type: 'text', value: st.name || '', placeholder: MX.t('輸入姓名（落款與印章用）'), maxlength: '20', 'data-role': 'name',
         oninput: function () { st.name = inp.value; ch('name'); } });
@@ -94,9 +95,21 @@
       if (buddhist !== false) {
         box.appendChild(F.row(MX.t('弟子'), F.seg(ONOFF, st.sigDizi !== false, function (v) { st.sigDizi = v; ch('sigDizi'); }), 'sigDizi'));
         box.appendChild(F.row(MX.t('迴向偈'), F.seg(ONOFF, !!st.sigHui, function (v) { st.sigHui = v; ch('sigHui'); }), 'sigHui'));
+        F.dedRows(ded || F.dedSettings(st), ch).forEach(function (r) { box.appendChild(r); });
       }
       box.appendChild(h('div', { class: 'note', text: MX.t('落款寫在正文之後新的一行，是可描的格子；日期為這一遍開始的日期。改姓名或日期只影響還沒寫的落款格。') }));
       return box;
+    },
+    // 迴向給: a name (private, optional) and the wish. acc = {get, set}; onChange('dedTo' | 'dedWish')
+    dedSettings: function (st) { return { get: function () { return { to: st.dedTo, wish: st.dedWish }; }, set: function (v) { st.dedTo = v.to; st.dedWish = v.wish; } }; },
+    dedRows: function (acc, onChange) {
+      var v = acc.get() || {}, wish = MX.Closing.DED_WISH.indexOf(v.wish) >= 0 ? v.wish : 'pure';
+      var inp = h('input', { type: 'text', value: v.to || '', placeholder: MX.t('姓名或稱呼（可不填）'), maxlength: '20', autocomplete: 'off', 'data-role': 'ded-to',
+        oninput: function () { put('dedTo'); } });
+      function put(k) { acc.set({ to: inp.value, wish: wish }); onChange(k); }
+      return [F.row('迴向給', inp, 'dedTo'),
+        F.row('祝願', F.seg([['pure', MX.t('往生淨土')], ['well', MX.t('福慧增長')], ['none', MX.t('不寫')]], wish, function (x) { wish = x; put('dedWish'); }), 'dedWish'),
+        h('div', { class: 'note', 'data-role': 'ded-note', text: MX.t('寫成「迴向○○○往生淨土」一行：抄經時在落款裡，誦經圓滿時接在迴向偈後。名字只存在這部裝置，不會上傳；你自己匯出的圖片和備份會有。') })];
     },
     // A small static sample of the stroke at the current 筆觸 / 粗細 / 筆壓幅度: three synthetic strokes at light / normal / hard pressure (n 0.1 / 0.5 / 0.95), drawn by the real
     // ink engine. Re-rendered only when update() is called (after a change of those settings). st = the settings object.

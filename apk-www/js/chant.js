@@ -141,8 +141,10 @@
   }
   function timesWord(t, script) { return t > 1 ? (COUNT_WORDS.charAt(t) || String(t)) + RECITE.charAt(script === 'simp' ? 1 : 0) : ''; }
   // the 前後加誦 pieces of one side: each starts on a new page with its small title
-  function ritesPart(rites, textId, side, script) {
-    var p = emptyPart(), map = rites && rites[side], ids = map ? (map[textId] || map['default'] || []) : [];
+  // ded = 迴向給 (Closing.dedOf): its line follows the 迴向偈; with 前後加誦 off (only = true) the closing is the 迴向偈 and that line
+  function ritesPart(rites, textId, side, script, ded, only) {
+    var p = emptyPart(), map = rites && rites[side], ids = only ? ['huixiang'] : (map ? (map[textId] || map['default'] || []) : []), line = MX.Closing.dedLine(script, ded, true), put = false;
+    function dedicate() { phrases(line, p.n).forEach(function (u) { u.ded = true; p.items.push(u); }); p.n += cjkLen(line); put = true; }
     ids.forEach(function (id) {
       var it = rites.items && rites.items[id];
       if (!it || !it.body) return;
@@ -151,7 +153,9 @@
       addReadings(p, it, n, p.n);
       phrases(body, p.n).forEach(function (u) { p.items.push(u); });
       p.n += n;
+      if (line && id === 'huixiang') dedicate();
     });
+    if (line && !put) { p.items.push({ head: MX.Closing.dedWord(script), page: true, rite: 'ded', times: 1 }); dedicate(); }
     return p;
   }
 
@@ -409,13 +413,13 @@
     // ---- text, parts, pages
     function ritesOn() { return S.cfg.rites && !!rites; }
     function buildParts() {
-      var key = S.cfg.script + '|' + (ritesOn() ? 1 : 0);
+      var ded = MX.Closing.dedSetting(), key = S.cfg.script + '|' + (ritesOn() ? 1 : 0) + '|' + MX.Closing.dedLine(S.cfg.script, ded, true);
       if (S.built === key) return;
       S.built = key;
       S.parts = {
         pre: ritesOn() ? ritesPart(rites, textId, 'before', S.cfg.script) : emptyPart(),
         main: mainPart(text, chant, S.cfg.script, ritesOn() && text.sections.length === 1),
-        post: ritesOn() ? ritesPart(rites, textId, 'after', S.cfg.script) : emptyPart()
+        post: ritesOn() || ded ? ritesPart(rites || {}, textId, 'after', S.cfg.script, ded, !ritesOn()) : emptyPart()
       };
     }
     function hasRuby() { return ['pre', 'main', 'post'].some(function (k) { return S.parts[k].has[S.cfg.rt]; }); }
@@ -673,6 +677,8 @@
       seek();
       render();
     }
+    function dedNow() { if (!L.dead) { if (S.end) S.end = false; relayout(); } }
+    var dedLater = MX.debounce(dedNow, 350);
     function openOptions() {
       var body = h('div'), m;
       function row(label, opts, value, key, fn) {
@@ -689,6 +695,7 @@
         }
         row('排法', [['compact', '緊湊'], ['line', '一句一行']], c.layout, 'layout', function (v) { change({ layout: v }); });
         if (rites) row('前後加誦', [[true, '開'], [false, '關']], c.rites, 'rites', function (v) { change({ rites: v }); });
+        MX.Form.dedRows(MX.Form.dedSettings(MX.Model.settings), function (k) { MX.Model.saveSettings(); if (k === 'dedTo') dedLater(); else dedNow(); }).forEach(function (r) { body.appendChild(r); });
         row('遍數', ROUNDS.map(function (n) { return [n, n ? String(n) : '不限']; }), c.rounds, 'rounds', function (v) { change({ rounds: v }); });
         row('自動翻頁', [[true, '開'], [false, '關']], c.auto, 'auto', function (v) { S.paused = false; change({ auto: v }); });
         var pace = function (d) { change({ pace: MX.clamp(S.cfg.pace + d, PACE_MIN, PACE_MAX) }); paint(); };
@@ -787,7 +794,7 @@
     }).catch(function (e) { MX.err(e); if (!L.dead) location.hash = '#/chant'; });
   };
   function openCounter(L, el, n) {
-    var key = 'name:' + n.id, c = cfg(), script = c.script;
+    var key = 'name:' + n.id, c = cfg(), script = c.script, dl = MX.Closing.dedLine(script, MX.Closing.dedSetting(), true).replace(/。$/, '');
     var chars = Array.from(script === 'simp' ? (n.simp || n.trad) : n.trad);
     var syl = String(n[c.rt] || '').trim().split(/\s+/);
     if (syl.length !== chars.filter(isCJK).length) syl = [];
@@ -809,7 +816,7 @@
       name.appendChild(h('span', { class: 'chn' }, [h('span', { class: 'chnr', 'data-role': 'reading', style: 'font-family:' + RT_FONT, text: r || '' }), h('span', { class: 'chnc', text: ch })]));
     });
     var cur = h('div', { class: 'chcur', 'data-role': 'count' }), rounds = h('span', { 'data-role': 'rounds' }), day = h('span', { 'data-role': 'today' }), total = h('span', { 'data-role': 'total' });
-    var area = h('div', { class: 'chtap', 'data-role': 'tap', onclick: function () { add(1); } }, [name, cur, h('div', { class: 'chsums' }, [rounds, day, total])]);
+    var area = h('div', { class: 'chtap', 'data-role': 'tap', onclick: function () { add(1); } }, [name, cur, h('div', { class: 'chsums' }, [rounds, day, total]), dl ? h('div', { class: 'chded', 'data-role': 'ded', lang: script === 'simp' ? 'zh-Hans' : 'zh-Hant', style: 'font-family:' + MX.Draw.uiFam(script), text: dl }) : null]);
     el.appendChild(area);
     function fit() {
       var w = area.clientWidth - 24, ht = area.clientHeight;

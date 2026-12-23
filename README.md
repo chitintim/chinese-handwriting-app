@@ -128,6 +128,7 @@ For reading aloud, no writing: the black 誦經 button on the home screen, or �
 - **Easy to flip:** tap, swipe, volume keys or big buttons; the footer shows the first phrase of the next page, so your voice can go on while the screen turns. Optional automatic page turning at your own pace.
 - **Readings:** 粵拼 or 拼音 beside the difficult characters (般若, 南無 …), all of them, or none. They were compiled with AI help and compared with published texts where we found any; the Cantonese of the two mantras has no such source. Please report mistakes.
 - **Rounds** (1 to 108, or unlimited), optional opening and closing verses (開經偈, 回向偈 …), your place and your tally per sutra.
+- **Dedicate it to someone (迴向給):** optional. With a name, the last page is the 迴向偈 and 「迴向○○○，往生淨土」, and the 念佛 counter shows it too. The same line goes into the 落款 of sutras you copy.
 - **念佛 counter:** a Buddha's or bodhisattva's name in very large type; tap anywhere to count, 108 to a round.
 
 ### Stroke order 筆順
@@ -218,6 +219,7 @@ This repo is generated from a private source repository, so accepted PRs are mer
 - What you write **stays on your device** (IndexedDB, with localStorage as fallback). No accounts, ads, tracking or backend.
 - One anonymous **visit count** per app start via [GoatCounter](https://www.goatcounter.com/) (no cookies, nothing personal), just so I know whether it's worth putting effort into keeping this maintained. Skipped with Do Not Track.
 - The network is used only to: (1) load the web app and fonts, plus the visit count above; (2) check for APK updates (GitHub Releases API, at most once a day or on demand); (3) check for library updates (reads `library/index.json` and shows 「字帖庫有更新」; you choose whether to download).
+- A name you enter under **迴向給** stays on your device too. It is part of images and backup files you export yourself, and nothing else.
 - Backups are your job: 設定 → 資料 → 匯出完整備份.
 
 ---
@@ -292,6 +294,7 @@ Fonts are subsets with only the needed characters, renamed MoUKai / MoTWKai / Mo
 
 From the [Releases](https://github.com/chitintim/chinese-handwriting-app/releases) tags.
 
+- **v0.14.0** **迴向給**: enter a name and the merit is dedicated in one line, 「迴向○○○往生淨土」 (or 福慧增長): in the 落款 of a sutra you copy, and after the 迴向偈 when you finish chanting. Each copy keeps its own; the name stays on your device. The home card can be folded to one line (收起 / 展開), and stays that way.
 - **v0.13.1** The words on the home card, in 關於與隨喜 and at the top of this page, in memory of Mom.
 - **v0.13.0** **誦經 · 念佛, a chanting mode**: read six sutras and mantras aloud in large type, with lines and pages that keep phrases whole, easy page flips with a preview of the next phrase, 粵拼 / 拼音 for the difficult characters, rounds, opening and closing verses, automatic page turning, and a 念佛 counter with 108 to a round. Your place and tallies stay on the device.
 - **v0.12.1** **白話 band, clearer and smaller**: a small number in the top-right corner of the first character of each sentence on the page matches the numbered entries in the band (the sentence being written is shown inverted; a sentence carried over from the previous page reads "…n"), so it is plain which line of the grid each 白話 line explains. The band takes less of the writing area (about 14–18% of the height in portrait, 20–24% of the width in landscape), so most layouts keep one more line of cells; the title page now marks the first sentence. The numbers are on screen only, never in exports.

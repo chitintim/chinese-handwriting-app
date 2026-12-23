@@ -63,12 +63,31 @@
       trad: '願以此功德，普及於一切，我等與眾生，皆共成佛道。',
       simp: '愿以此功德，普及于一切，我等与众生，皆共成佛道。'
     },
+    // 迴向給 (private, optional): {to: name as typed, wish: 'pure' 往生淨土 | 'well' 福慧增長 | 'none'}. The name lives in the settings (dedTo / dedWish) and in the copies made with it (copy.ded),
+    // never leaves the device by itself. dedOf = a clean value or null; dedLine = the line in the 落款 (no punctuation) or, with punct, as it is chanted.
+    DED_KEY: 500,          // the ink keys of its cells: s500, s501 ... (js/layout.js)
+    DED_WISH: ['pure', 'well', 'none'],
+    dedOf: function (v) {
+      if (!v || typeof v !== 'object') return null;
+      var to = Array.from(String(v.to || '').replace(/\s+/g, '')).slice(0, 20).join('');
+      return to ? { to: to, wish: MX.Closing.DED_WISH.indexOf(v.wish) >= 0 ? v.wish : 'pure' } : null;
+    },
+    dedSetting: function () { var st = (MX.Model && MX.Model.settings) || {}; return MX.Closing.dedOf({ to: st.dedTo, wish: st.dedWish }); },
+    dedWord: function (script) { return script === 'simp' ? '回向' : '迴向'; },
+    dedLine: function (script, ded, punct) {
+      var d = MX.Closing.dedOf(ded), sc = script === 'simp' ? 1 : 0;
+      if (!d) return '';
+      var w = d.wish === 'pure' ? ['往生淨土', '往生净土'][sc] : (d.wish === 'well' ? ['福慧增長', '福慧增长'][sc] : '');
+      return MX.Closing.dedWord(script) + d.to + (w ? (punct ? '，' : '') + w : '') + (punct ? '。' : '');
+    },
     // 落款 lines of a copy, in reading order: [迴向 line 1, line 2 (buddhist, if 迴向偈 on)], date, name line. o = {script, name, date (ms), buddhist, style ('gz' | 'ce' | 'none'),
-    // word ('jing' 敬書 / 'lu' 恭錄 / 'mu' 沐手敬書 for buddhist texts, 'shu' 書 / 'lin' 臨 otherwise), dizi (弟子 prefix, buddhist, default on), hui}. No name -> no lines.
+    // word ('jing' 敬書 / 'lu' 恭錄 / 'mu' 沐手敬書 for buddhist texts, 'shu' 書 / 'lin' 臨 otherwise), dizi (弟子 prefix, buddhist, default on), hui, ded (迴向給, buddhist: its line follows the verse; the
+    // index of that line is the array's `ded`)}. No name -> no lines but the 迴向給 one.
     signLines: function (o) {
-      var name = String(o.name || '').replace(/\s+/g, ''), sc = o.script === 'simp' ? 'simp' : 'trad', out = [], k;
-      if (!name) return out;
+      var name = String(o.name || '').replace(/\s+/g, ''), sc = o.script === 'simp' ? 'simp' : 'trad', out = [], k, dl = o.buddhist ? MX.Closing.dedLine(sc, o.ded) : '';
+      if (!name) { if (dl) { out.push(dl); out.ded = 0; } return out; }
       if (o.buddhist && o.hui) out = out.concat(MX.Closing.verseLines(sc));
+      if (dl) { out.ded = out.length; out.push(dl); }
       if (o.style !== 'none') out.push(MX.Closing.exportDate(sc, o.date || Date.now(), o.style === 'ce' ? 'ce' : 'gz'));
       if (o.buddhist) {
         k = SUFFIX[o.word] ? o.word : 'jing';
@@ -79,9 +98,9 @@
     // the 落款 lines for a copy of `text` from the settings (name, date style, closing word, 弟子, 迴向) and the copy (script, start date, 落款 on/off)
     signFor: function (copy, text) {
       var st = (MX.Model && MX.Model.settings) || {}, cfg = copy.cfg || {};
-      if (!cfg.sign || !String(st.name || '').replace(/\s+/g, '')) return [];
+      if (!cfg.sign) return [];
       return MX.Closing.signLines({ script: cfg.script, name: st.name, date: copy.createdAt, buddhist: !!text && text.category === 'buddhist',
-        style: st.sigDate || 'gz', word: st.sigWord, dizi: st.sigDizi, hui: st.sigHui });
+        style: st.sigDate || 'gz', word: st.sigWord, dizi: st.sigDizi, hui: st.sigHui, ded: copy.ded });
     },
     // Lunar-calendar date line such as 歲次丙午年九月 (falls back to Gregorian month).
     dateLine: function (script, d) {
