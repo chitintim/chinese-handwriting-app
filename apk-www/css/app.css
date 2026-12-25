@@ -58,7 +58,6 @@ textarea{width:100%;min-height:160px;border:2px solid #000;font-size:14px;font-f
 .stage{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden;background:#fff;touch-action:none}
 .stage canvas{position:absolute;left:0;top:0;touch-action:none;-webkit-user-select:none;user-select:none}
 #ink{cursor:crosshair}
-.nextbtn{position:absolute;left:50%;bottom:12px;margin-left:-120px;width:240px;min-height:72px;font-size:24px;background:#fff;z-index:5}
 .banner{position:absolute;left:8px;right:8px;top:8px;z-index:6;background:#fff;border:2px solid #000;padding:10px 12px;font-size:18px}
 .banner .btnrow{margin-top:8px}
 
@@ -68,6 +67,8 @@ textarea{width:100%;min-height:160px;border:2px solid #000;font-size:14px;font-f
 .modal{background:#fff;border:3px solid #000;padding:16px 18px;max-width:760px;width:100%;max-height:96%;overflow:auto}
 .modal h2{margin:0 0 10px;font-size:22px;font-weight:normal}
 .modal .btnrow{margin-top:14px;justify-content:flex-end}
+.modal.stuck{padding-bottom:0}
+.modal.stuck>.btnrow{position:sticky;bottom:0;background:#fff;padding-bottom:16px;z-index:1}
 .toast{position:fixed;left:50%;bottom:calc(24px + var(--edge-b));transform:translateX(-50%);background:#000;color:#fff;padding:12px 18px;font-size:18px;max-width:90%;pointer-events:none}
 .flash{position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:auto}
 .pt-area{border:2px solid #000;background:#fff;touch-action:none;display:block;width:100%;height:320px}
@@ -112,6 +113,22 @@ a.btnlink.plain{background:#fff;color:#000;min-height:56px;font-size:18px;font-w
 .lrow{display:flex;align-items:stretch;height:88px;border:2px solid #000;margin:0 0 10px;max-width:820px;overflow:hidden}
 .lmain{flex:1;min-width:0;padding:0 14px;display:flex;flex-direction:column;justify-content:center;cursor:pointer}
 .lmain .t{font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the row's button for keyboard and screen readers (screens.js titleButton): invisible, over the whole of .lmain */
+.lmain{position:relative}
+.lmain .lopen{position:absolute;left:0;top:0;width:100%;height:100%;min-width:0;min-height:0;margin:0;padding:0;border:0;background:none;pointer-events:none}
+.lmain .lopen:focus{outline:3px dashed #000;outline-offset:-4px}
+.lmain .tx{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thead{display:flex;align-items:center;min-width:0}
+.thead .t{flex:1;min-width:0}
+.lgo{flex:none;margin-left:6px;font-size:14px;line-height:1;white-space:nowrap;color:#222}
+.lgo svg{margin-left:2px;vertical-align:baseline;fill:currentColor}
+.lmain:active .lgo{color:#fff}
+/* a title too long for one line (screens.js fitTitles) */
+.lrow.twol .lmain .t{font-size:19px;line-height:1.15}
+.lrow.twol:not(.twol-zh):not(.twol-en) .lmain .tx,.lrow.twol-zh .lmain .bi.stack>.zh,.lrow.twol-en .lmain .bi.stack>.en{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow:hidden;word-break:break-word}
+.lrow.twol .lmain .m{-webkit-line-clamp:1}
+.lrow.work.twol .lmain .m{-webkit-line-clamp:2}
+html.phone .lrow.compact.twol .lmain .t{font-size:16px;line-height:1.1}
 .lmain .m{font-size:var(--t-xs);line-height:1.25;color:#222;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:2px 0 0}
 .lbtns{display:flex;flex:none;align-items:center;padding:0 8px 0 0}
 .lbtns button{margin-left:8px;min-width:72px}
@@ -159,11 +176,9 @@ textarea.cbody{font-family:inherit;font-size:20px;min-height:300px;height:42vh;m
 .compactcard .m{margin:0}
 .compactcard a.btnlink{min-height:64px;font-size:var(--t-s);padding:0 14px;margin:4px 8px 4px 0}
 .compactcard a.btnlink.plain{margin:4px 0}
-.vernote{margin-top:var(--sp-2)}
 .pager button{min-width:100px}
 
 /* ---- settings: floating 完成, section index, sections ---- */
-.floatdone{position:fixed;top:calc(8px + var(--edge-t));right:calc(14px + var(--edge-r));z-index:30;min-width:96px;min-height:60px;font-size:var(--t-l);border-width:3px}
 .screen.settings .topbar{padding-right:120px}
 .sindex{display:flex;flex-wrap:wrap;margin:var(--sp-2) 0}
 .sindex button{margin:0 8px 8px 0;min-width:84px}
@@ -186,7 +201,6 @@ textarea.cbody{font-family:inherit;font-size:20px;min-height:300px;height:42vh;m
 .nview{flex:1;min-height:0;position:relative;overflow:hidden}
 .ncols{overflow:hidden;font-size:22px;line-height:1.75;column-fill:auto}
 .ncols .ntitle{font-size:var(--t-xl);margin:0 0 var(--sp-2);font-weight:normal;line-height:1.3}
-.ncols .ndone{border:3px solid #000;padding:8px 12px;margin:0 0 var(--sp-3);font-size:var(--t-m)}
 .ncols .npart{margin:0 0 var(--sp-3)}
 .ncols .npart h2{font-size:var(--t-m);display:inline-block;background:#000;color:#fff;border:0;padding:0 12px;margin:0 0 8px;break-after:avoid;-webkit-column-break-after:avoid}
 .ncols .ntext{margin:0 0 10px;text-align:justify}
@@ -197,7 +211,6 @@ textarea.cbody{font-family:inherit;font-size:20px;min-height:300px;height:42vh;m
 .ncols .nitem.gl .nnote{display:inline;padding:0}
 .ncols .nterm{font-size:22px;border-bottom:2px solid #000}
 .ncols .ndisc{font-size:var(--t-s);border-top:2px solid #000;padding-top:8px;margin:var(--sp-3) 0 0}
-.ncols .nacts{margin:var(--sp-3) 0;break-inside:avoid;-webkit-column-break-inside:avoid}
 .npager{flex:none;margin:var(--sp-2) 0 0}
 
 /* ---- 對照模式 strip of the practice view ---- */
@@ -276,8 +289,6 @@ html.phone .tile .t{font-size:20px}
 html.phone .homewrap .hcol:first-child{margin-right:0}
 html.phone .pager button{min-width:76px}
 html.phone .pager .ctr{min-width:60px;font-size:18px}
-html.phone .sindex button{min-width:64px;margin:0 6px 6px 0}
-html.phone .floatdone{min-width:72px;min-height:48px;font-size:18px;top:calc(6px + var(--edge-t));right:calc(10px + var(--edge-r))}
 html.phone .screen.settings .topbar{padding-right:88px}
 html.phone .compactcard a.btnlink{min-height:52px;font-size:var(--t-s);flex:1 1 40%}
 html.phone a.btnlink.plain{min-height:48px}
@@ -285,6 +296,8 @@ html.phone textarea.cbody{min-height:200px;font-size:18px}
 html.phone .modal-bg{padding:calc(8px + var(--edge-t)) calc(8px + var(--edge-r)) calc(8px + var(--edge-b)) calc(8px + var(--edge-l))}
 html.phone .modal{padding:12px;border-width:2px;max-height:100%}
 html.phone .modal .btnrow{justify-content:stretch}
+html.phone .modal.stuck{padding-bottom:0}
+html.phone .modal.stuck>.btnrow{padding-bottom:12px}
 html.phone .modal .btnrow button{flex:1 1 auto}
 html.phone .sheethead{margin:-12px -12px 8px;padding:6px 12px;top:-12px}
 html.phone .exp{padding:calc(8px + var(--edge-t)) calc(10px + var(--edge-r)) calc(16px + var(--edge-b)) calc(10px + var(--edge-l));overflow-x:hidden}
@@ -294,7 +307,6 @@ html.phone .toast{max-width:92%;bottom:calc(16px + var(--edge-b));font-size:16px
 html.phone .stroke-pop .spf{min-width:64px}
 html.phone .pt-area{height:240px}
 html.phone .frow.tune input[type=range]{width:100%;flex:1 1 100%;margin:0}
-html.phone .nextbtn{margin-left:-110px;width:220px}
 
 /* phone practice (docs/SPEC.md "Phone practice"): top bar = [返回 ... 自動 筆順 解說 設定] / section title + n / total / context strip / progress; the one big cell; bottom bar = [撤銷 清除 (提示) 上一字 下一字]
    (primary controls under the thumb, inside the safe-area insets, 下一字 the widest). Landscape: the cell left, the same two bars stacked on the right. Nothing in the bars changes size when the auto-advance countdown shows. */
@@ -307,7 +319,7 @@ html.phone .nextbtn{margin-left:-110px;width:220px}
 .practice.phone.land .pbtns{border-left:2px solid #000;padding-left:8px}
 .prow{display:flex;align-items:center;min-width:0}
 .practice.phone.land .pbtns .prow>button{margin:0 2px}
-.ptop .prow.head{margin:2px 0}
+.ptop .prow.head{margin:2px 0;flex-wrap:wrap}       /* very large text: 更多 goes to a second line, not past the edge */
 .practice.phone.land .ptop .prow.head{flex-wrap:wrap}
 .ptop .prow.head>button{flex:none;min-width:44px;padding:0 6px;margin:0 0 0 2px;font-size:16px}
 .ptop .prow.head>button:first-child{margin-left:0;min-width:56px}
@@ -327,11 +339,8 @@ html.phone .nextbtn{margin-left:-110px;width:220px}
 .pbtns .prow{align-items:center}
 .pbtns .prow>button{flex:1 1 0;min-width:44px;min-height:56px;margin:0 3px;padding:0 2px;font-size:17px;white-space:nowrap}
 .pbtns .prow>button[data-act=prev]{flex-grow:1.2}
-.pbtns .prow>button[data-act=next],.pbtns .prow>button[data-act=finish]{flex-grow:2.6;min-height:64px;font-size:21px;border-width:3px;position:relative;overflow:hidden}
-.pbtns .prow>button[data-act=finish]{background:#000;color:#fff}
-.pbtns .prow>button[data-act=next] .l1,.pbtns .prow>button[data-act=finish] .l1{display:block;font-size:14px;line-height:1.1}
-.pbtns .prow>button[data-act=next] .l2,.pbtns .prow>button[data-act=finish] .l2{display:block;line-height:1.1}
-.pbtns .prow>button[data-act=next] .lbl,.pbtns .prow>button[data-act=finish] .lbl{text-align:center;line-height:1.1}
+.pbtns .prow>button[data-act=next] .l1{display:block;font-size:14px;line-height:1.1}
+.pbtns .prow>button[data-act=next] .l2{display:block;line-height:1.1}
 .pbtns .prow>button[data-pending=static]{background:#000;color:#fff}
 .pbtns .prow>button[data-pending=static] svg{display:none}
 /* LCD countdown: a black copy of the button content is uncovered left to right over the delay (clip-path), so the text keeps full contrast on both colours */
@@ -403,7 +412,6 @@ html.wide .lrow.compact .lbtns{padding:0 16px 8px 16px;justify-content:flex-end}
 html.wide .lrow.compact .lbtns button{min-height:48px;margin-left:8px}
 html.wide .tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin:0}
 html.wide .tile{flex:none;height:88px;margin:0;min-width:0;max-width:none;padding:8px 16px}
-html.wide .vernote{margin-top:24px}
 html.wide .card.install{margin-top:32px}
 /* lists: two columns */
 html.wide [data-role=list]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:start}
@@ -414,7 +422,6 @@ html.wide .screen.settings{display:grid;grid-template-columns:200px minmax(0,720
   padding-left:max(calc(24px + var(--edge-l)),calc((100% - 952px) / 2));padding-right:max(calc(24px + var(--edge-r)),calc((100% - 952px) / 2))}
 html.wide .screen.settings>*{grid-column:2;min-width:0}
 html.wide .screen.settings>.topbar{grid-column:1 / -1;padding-right:0}
-html.wide .screen.settings>.floatdone{grid-column:auto;position:fixed}
 html.wide .screen.settings>.sindex{grid-column:1;grid-row:2 / 40;position:sticky;top:0;align-self:start;display:flex;flex-direction:column;margin:0}
 html.wide .screen.settings>.sindex button{margin:0 0 8px;width:100%;min-width:0;text-align:left}
 html.wide .screen.nread .nview,html.wide .screen.nread .pager{max-width:820px;width:100%;margin-left:auto;margin-right:auto}
@@ -475,8 +482,7 @@ html.phone .startrow .startbtn{min-height:64px;font-size:23px}
 html.wide .startrow .startbtn{flex:0 1 480px}
 .advbtn,html.phone .advbtn{min-height:56px}
 .advbtn{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:560px;margin:8px 0 0;text-align:left}
-.advsum{margin:6px 0 0;color:#000}
-.advbody[hidden],.advsum[hidden]{display:none}
+.advbody[hidden]{display:none}
 .advbody{margin-top:8px}
 html.phone .screen[data-screen=setup] .crumbs{display:none}
 
@@ -499,17 +505,8 @@ html.wide .qstart .qbtns{flex:none;margin:0 0 0 24px;flex-wrap:nowrap}
 html.wide .qstart .startbtn{flex:none;min-width:300px}
 
 /* 書寫工具 (input type): one compact line, label + segmented control, on the setup screen and the text page's quick-start panel (docs/SPEC.md "Input type") */
-.frow.inrow{flex-wrap:nowrap;margin:8px 0}
-.inrow label{min-width:0;margin-right:10px;white-space:nowrap;font-size:var(--t-s)}
-.inrow .seg{flex:1 1 auto;min-width:0}
-.inrow .seg button{min-height:48px;font-size:var(--t-s);padding:0 10px}
-html.phone .frow.inrow{flex-direction:row;align-items:center;margin:4px 0}
-html.phone .inrow label{font-size:15px;margin:0 8px 0 0}
-html.phone .inrow .seg button{min-width:44px;padding:0 4px;font-size:15px}
-.qstart .inrow{margin:6px 0 0}
 
 /* ---- live samples of the settings (sample.js): canvases drawn with the app's own drawing code; static, pure black on white ---- */
-.scope{display:inline-block;margin:var(--sp-2) 0 4px;padding:1px 8px;border:2px solid #000;font-size:var(--t-xs);line-height:1.3}
 .smp{margin:6px 0}
 .smp .frame{display:inline-block;line-height:0;border:2px solid #000;background:#fff;max-width:100%}
 .smp canvas{display:block;background:#fff}
@@ -522,7 +519,6 @@ html.phone .inrow .seg button{min-width:44px;padding:0 4px;font-size:15px}
 .mcard .md{font-size:var(--t-xs);line-height:1.25}
 .mcards.compact .mn{font-size:var(--t-m)}
 html.phone .mcards.compact .md{display:none}
-.sbrush .btnrow{margin-top:6px}
 .advgrp{margin:8px 0 4px}
 .advgrp .advbtn{max-width:560px}
 .advgrp .advbody{margin-top:4px}
@@ -534,8 +530,6 @@ html.phone .mcards.compact .md{display:none}
 .lrow.work .wthumb canvas{display:block;border:1px solid #000;background:#fff}
 .lrow.work .wthumb[data-thumb=pending]{background:#fff}
 .lrow.work .lmain .m{-webkit-line-clamp:3}
-.lrow.work .lbtns{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;align-content:center;max-width:256px;padding:6px 8px 0 0}
-.lrow.work .lbtns button{margin:0 0 6px 8px;min-width:64px}
 .lrow.work[data-fp=changed]{border-style:dashed}
 .screen[data-screen=works] .ctl{flex-direction:column;align-items:stretch}
 .screen[data-screen=works] .ctl select{min-height:56px;font-size:18px;border:2px solid #000;background:#fff;padding:0 10px;max-width:100%}
@@ -549,12 +543,9 @@ label.chk input{width:28px;height:28px;margin:0 8px 0 0}
 .note.b{font-weight:bold}
 .badlist{margin-top:8px;border-top:2px solid #000;padding-top:6px}
 html.wide .screen[data-screen=works] [data-role=list]{grid-template-columns:minmax(0,1fr)}
-html.phone .lrow.work{display:grid;grid-template-columns:76px minmax(0,1fr);grid-template-rows:96px auto;height:168px}
+html.phone .lrow.work{display:grid;grid-template-columns:76px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;height:168px}       /* at 200 % text the buttons keep their room, the name gives way */
 html.phone .lrow.work .wthumb{width:76px;grid-column:1;grid-row:1}
 html.phone .lrow.work .lmain{grid-column:2;grid-row:1}
-html.phone .lrow.work .lbtns{grid-column:1 / -1;grid-row:2;max-width:none;flex-wrap:nowrap;padding:0 6px 6px}
-html.phone .lrow.work .lbtns button{flex:1 1 0;margin:0 6px 0 0;min-width:0}
-html.phone .lrow.work .lbtns button:last-child{margin-right:0}
 
 /* ---- interface-language toggle (繁 / 简 / EN; docs/SPEC.md revision 22): three 44 px squares in the top bar (the practice view: one cycle button). Black on white, no animation. ---- */
 .lang{display:inline-flex;flex:none;vertical-align:middle}
@@ -565,12 +556,9 @@ button.lang.langcycle{width:44px;min-width:44px;min-height:44px;height:44px;padd
 html[data-ui=en] body,html[data-ui=en] button,html[data-ui=en] input,html[data-ui=en] textarea{letter-spacing:0}
 html[data-ui=simp] body{font-family:"MoUKai SC","MoKai SC","MoTWKai","Kaiti SC","STKaiti","Noto Sans CJK SC","Microsoft YaHei",serif}
 button.fav.withico,html.phone .topbar button.fav.withico,html.phone .btnrow button.fav.withico{width:auto;padding:0 12px}
-.ptop .ptrow button.lang{flex:none;margin:0 0 0 8px;min-height:44px}
 html[data-ui=en] .ptop .prow.head>button{font-size:14px;padding:0 4px;min-width:40px}
 html[data-ui=en] .ptop .prow.head>button:first-child{min-width:48px}
 html[data-ui=en] .autopill{min-width:0;font-size:14px}
-html.phone[data-ui=en] .lrow.work .lbtns{flex-wrap:wrap}
-html.phone[data-ui=en] .lrow.work .lbtns button{flex:1 1 auto;margin-bottom:6px;padding:0 8px}
 
 /* ---- bilingual library names and English notes (docs/SPEC.md revision 23). .bi / .nlang / .nen are only drawn in the English interface: Chinese first, the English smaller and quieter beside it
    (.bi) or below it (.bi.stack: list rows, tiles, titles). Rows and tiles are taller there (js/screens.js EN_ROW = 16). ---- */
@@ -586,12 +574,21 @@ html.phone[data-ui=en] .lrow{height:148px}
 html.phone[data-ui=en] .lrow.compact{height:140px}
 html.wide[data-ui=en] .lrow.compact{height:180px}
 html[data-ui=en] .lrow.work{height:160px}
-html[data-ui=en] .lrow.work .lbtns{max-width:340px}
+@media (max-width:360px){html.phone[data-ui=en] .screen h1{font-size:18px}html.phone[data-ui=en] .topbar>*{margin-right:5px}html.phone[data-ui=en] .screen[data-screen=home] .topbar>button{padding:0 6px}}
+@media (max-width:340px){html.phone[data-ui=en] .tile .t .bi.stack>.en{-webkit-line-clamp:3}}
+/* category names wrap to a second line rather than being cut */
+html[data-ui=en] .tile .t{line-height:1.1}
+html[data-ui=en] .tile .t .bi.stack>.en{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;line-height:1.15}
+html[data-ui=en] .tile .m{line-height:1.1;min-height:0}
+html[data-ui=en]:not(.phone) .tile{min-width:132px;flex-basis:132px}
+/* 白話 / translation beside the page: readable on a tablet */
+html:not(.phone) .pbai[data-lang=en] .bt{font-size:16px}
 html.phone[data-ui=en] .lrow.work{height:232px;grid-template-rows:112px auto}
-html.phone[data-ui=en] .lrow.work .lbtns{max-width:none}
 html[data-ui=en] .tile{height:82px}
 html.phone[data-ui=en] .tile{height:80px}
 html.wide[data-ui=en] .tile{height:108px}
+/* the narrowest phones: a two-line title, the translator and the meta line need a taller row, three-line English tiles a taller tile */
+@media (max-width:340px){html.phone .lrow.hasby{height:148px}html.phone[data-ui=en] .lrow.hasby{height:166px}html.phone[data-ui=en] .tile{height:92px}}
 html[data-ui=en] .screen h1 .bi.stack>.en{margin-top:2px}
 html[data-ui=en] .qstart .qt{line-height:1.3}
 .nlang{display:flex;margin:0 0 var(--sp-3)}
@@ -687,3 +684,226 @@ html[data-ui=en] [data-role=bai-toggle] label{min-width:0;flex:1 1 100%}
 }
 html.phone .chbar>button{margin-left:4px;padding:0 6px}
 html.phone .chcount .chbar{flex-wrap:nowrap}
+html.phone .chcount .chbar>button{flex:0 1 auto;line-height:1.05}       /* very large text: the words of a button wrap, none leaves the screen */
+
+/* UX:shell -- what every screen shares (design 3.1): dialogs and sheets (util.js), no text under 14 px, readable line length, list filters that fit a narrow screen, the loading line */
+.boot{font-family:-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;text-align:center;padding:40vh 16px 0}
+.modal:focus,.exp:focus,.edge-test:focus,[data-routefocus]:focus{outline:none}
+.sheetbody>:first-child{margin-top:0}
+.modal.mxsheet .sheethead h2{min-width:0;margin-right:10px}
+.modal.mxsheet .sheethead button{flex:none}
+.note,.card .m,.modal p{max-width:36em}
+html[data-ui=en] .bi .en{font-size:max(.62em,14px)}
+.ctl .frow{min-width:0;max-width:100%}
+.ctl select,.screen[data-screen=works] .ctl select{width:100%;min-width:0;max-width:100%}
+select{max-width:100%}
+/* UX:shell end */
+
+/* UX:home -- home, the lists, the text page and 調整選項 (design 3.2 to 3.5). Static, black on white. */
+.hnotice{max-width:760px}
+/* a phone's home bar in one row (繁 / 简): 墨字帖, the language, 搜尋, 設定 */
+html.phone .screen[data-screen=home] .topbar .grow{flex:1 0 auto}
+html.phone .screen[data-screen=home] .topbar>*{margin-right:6px}
+html.phone .screen[data-screen=home] .topbar>:last-child{margin-right:0}
+html.phone .screen[data-screen=home] .topbar>button{padding:0 6px}
+html.phone .screen[data-screen=home] .topbar .lang button{min-width:44px}
+html.wide .screen[data-screen=home] .hnotice{order:-1;width:100%}
+.worksrow{margin:var(--sp-2) 0}
+.worksrow button{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:560px;text-align:left}
+.lmain .by{font-size:var(--t-xs);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .by+.m{-webkit-line-clamp:1}
+.textacts{max-width:820px;margin:0}
+.textacts>*{min-height:56px}
+html.phone .textacts>*{flex:1 1 40%;min-height:48px}
+.qstart .qm+.qline{margin-top:4px}
+.qstart{padding-bottom:6px}
+@media (orientation:landscape) and (min-width:700px){
+  html:not(.phone) .qstart{display:flex;align-items:center;justify-content:space-between}
+  html:not(.phone) .qstart .qinfo{flex:1 1 0;min-width:0}
+  html:not(.phone) .qstart .qbtns{flex:none;flex-direction:column;align-items:stretch;margin:0 0 0 24px}
+  html:not(.phone) .qstart .qbtns>*{margin:0 0 8px}
+  html:not(.phone) .qstart .startbtn{flex:none;min-width:280px}
+}
+html.wide .qstart{max-width:820px}
+.screen[data-screen=setup] .flist,.screen[data-screen=setup] .startrow,.screen[data-screen=setup] [data-role=sign-host]{max-width:820px}
+/* a long section title on 繼續書寫 takes a second line instead of being cut (tablet and laptop) */
+html:not(.phone) [data-shelf=resume] .lrow.compact{height:auto;min-height:76px}
+html.wide [data-shelf=resume] .lrow.compact{min-height:164px}
+html.wide [data-shelf=resume] .lrow.compact .lmain{flex:1 0 auto}
+html:not(.phone) [data-shelf=resume] .lrow.compact .lmain .t{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25}
+html[data-ui=en]:not(.phone) [data-shelf=resume] .lrow.compact .lmain .t{display:block}
+html:not(.phone) [data-shelf=resume] .lrow.compact .lmain .t .bi.stack{display:block}
+html:not(.phone) [data-shelf=resume] .lrow.compact .lmain .t .bi.stack>:first-child{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+/* English on a phone: the home top bar stays one row (the title takes two short lines) */
+@media (min-width:360px){
+  html.phone[data-ui=en] .screen[data-screen=home] .topbar{flex-wrap:nowrap}
+  html.phone[data-ui=en] .screen[data-screen=home] .topbar>*{margin-right:6px}
+  html.phone[data-ui=en] .screen[data-screen=home] .topbar>:last-child{margin-right:0}
+  html.phone[data-ui=en] .screen[data-screen=home] .topbar>h1.grow{flex:1 1 0;min-width:0;font-size:18px;line-height:1.15;word-break:keep-all}
+  html.phone[data-ui=en] .screen[data-screen=home] .topbar>button{flex:none;font-size:15px;padding:0 8px;min-width:44px}
+}
+@media (min-width:360px) and (max-width:389px){html.phone[data-ui=en] .screen[data-screen=home] .topbar>h1.grow{font-size:15px}html.phone[data-ui=en] .screen[data-screen=home] .topbar>button{padding:0 4px}html.phone[data-ui=en] .screen[data-screen=home] .topbar>*{margin-right:4px}html.phone[data-ui=en] .screen[data-screen=home] .topbar>:last-child{margin-right:0}}
+/* UX:home end */
+
+/* UX:settings */
+.screen.settings{padding-top:0}
+.screen.settings>.topbar{position:-webkit-sticky;position:sticky;top:0;z-index:20;background:#fff;padding:calc(12px + var(--edge-t)) 0 0}
+html.phone .screen.settings{padding-top:0}
+html.phone .screen.settings>.topbar{padding:calc(8px + var(--edge-t)) 0 0;flex-wrap:nowrap}
+html.phone .screen.settings>.topbar .grow{flex:1 1 auto}
+html.wide .screen.settings{padding-top:0}
+html.wide .screen.settings>.topbar{padding-top:calc(24px + var(--edge-t))}
+html.wide .screen.settings>.sindex{top:calc(100px + var(--edge-t))}
+.screen.settings .sect{margin-bottom:8px}
+.screen.settings .sect h2{margin:6px 0 4px}
+.settings .sindex{margin:6px 0}
+.settings .sindex button{min-width:44px;padding:0 10px;margin:0 4px 6px 0}
+.settings .flist .frow{margin:4px 0}
+.settings .persistrow{display:flex;flex-wrap:wrap;align-items:center}
+.settings .persistrow .note{margin:0 12px 4px 0}
+.settings .advgrp{margin:4px 0}
+html.phone .settings .persistrow{flex-direction:column;align-items:flex-start}
+.sect h2 .sscope{font-size:var(--t-s);font-weight:normal}
+.settings .sitem{margin:0}
+.settings .sitem>.note{margin:-2px 0 8px}
+.settings .mcards{margin:0;flex:1 1 280px;max-width:460px}
+.settings .frow[data-k=mode]{flex-wrap:wrap}
+.settings .advbody .subh{font-size:var(--t-m);font-weight:bold;border-bottom:2px solid #000;margin:var(--sp-3) 0 var(--sp-2);padding-bottom:2px}
+.settings .datapanel .subh{margin-top:var(--sp-3)}
+.settings .wsample{margin:0}
+.wbackup{display:flex;flex-wrap:wrap;align-items:center;margin:0 0 6px}
+.wbackup button{margin:0 12px 6px 0}
+.wbackup .note{margin:0 0 6px}
+.screen[data-screen=works] .ctl{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center}
+.screen[data-screen=works] .seghost{margin:0 12px 6px 0}
+.screen[data-screen=works] .ctl select{width:auto;min-width:0;max-width:260px;margin:0 12px 6px 0}
+.screen[data-screen=works] .bkhost button{margin:0 0 6px}
+.lrow.work .lmain{cursor:pointer}
+.lrow.work .lbtns{flex:0 1 auto;flex-wrap:nowrap;justify-content:flex-end;align-items:center;align-content:center;padding:0 8px 0 0}
+.lrow.work .lbtns button{margin:0 0 0 8px;min-width:64px}
+html.phone .lrow.work .lbtns{grid-column:1 / -1;grid-row:2;align-items:stretch;padding:0 6px 6px}
+html.phone .lrow.work .lbtns button{flex:1 1 0;margin:0 6px 0 0;min-width:0;padding:0 4px;line-height:1.15}
+html.phone .lrow.work .lbtns button:last-child{margin-right:0}
+html.phone .lrow.work{height:160px;grid-template-rows:96px auto}
+html.phone[data-ui=en] .lrow.work{height:184px;grid-template-rows:120px auto}
+.sheet[data-role=work-more] .sheetbody button{display:block;width:100%;margin:0 0 10px}
+.sheet[data-role=work-more] .sheetbody button.wdelete{margin-top:26px;border-style:dashed}
+/* UX:settings end */
+
+/* UX:practice -- the writing screen: one bar, the next button's states, the 更多 sheet (design 3.6) */
+.nx:not([data-state=next]) svg{display:none}
+.pbar button.nx[data-state=finish],.pbtns .prow>button.nx[data-state=finish]{background:#000;color:#fff}
+.pbar button{white-space:nowrap;font-size:17px}
+.pbar button.withico svg{margin:0 3px}
+/* tablet portrait: exactly one row */
+@media (min-width:600px){
+  .practice.port:not(.phone) .pbar{flex-wrap:nowrap}
+  .practice.port:not(.phone) .pbar button{flex:1 1 auto;min-width:56px;padding:0 4px}
+  .practice.port:not(.phone) .pbar button[data-act=undo]{flex-grow:2}
+  .practice.port:not(.phone) .pbar .ctr{min-width:60px;font-size:18px}
+}
+.pbtns .prow>button.nx{flex-grow:2.6;min-height:64px;font-size:21px;border-width:3px;position:relative;overflow:hidden}
+.pbtns .prow>button.nx .lbl{text-align:center;line-height:1.1}
+.pbtns .prow>button[data-act=undo]{flex-grow:1.2}
+.pbtns .prow>button.nx[data-state=gaps]{font-size:18px;white-space:normal}
+html[data-ui=en] .ptop .prow.head>button{min-width:44px}
+/* 更多 */
+.sheet[data-role=more] h3{font-size:var(--t-m);font-weight:normal;margin:8px 0 2px;border-bottom:2px solid #000}
+.sheet[data-role=more] .btnrow>*{margin:0 8px 8px 0}
+.sheet[data-role=more] .frow{margin:5px 0}
+.sheet[data-role=more] .frow label{min-width:80px}
+.sheet[data-role=more] .seg button{min-height:48px;min-width:48px;padding:0 10px}
+.sheet[data-role=more] .mcards{margin:4px 0}
+.sheet[data-role=more] .mcard .md{display:none}
+.sheet[data-role=more] .advgrp{margin:6px 0}
+.sheet[data-role=more] [data-role=more-end]{justify-content:space-between;border-top:2px solid #000;margin-top:10px;padding-top:8px}
+/* UX:practice end */
+
+/* UX:finish -- 圓滿完成 (done.js), 儲存作品 and 列印練習紙 (export.js, print.js) */
+.donecol{max-width:720px;margin:0 auto;text-align:center}
+.donecol p{max-width:none;margin:0}
+.donewhat{font-size:var(--t-m);line-height:1.4;overflow-wrap:anywhere}
+.donecol .donekept{font-size:var(--t-s);margin-top:2px}
+.donesign{margin:var(--sp-3) 0 0;padding:8px 12px 4px;border:2px solid #000;text-align:left}
+.donecol .donehint{font-size:var(--t-xs);line-height:1.3}
+.donesign .frow{margin:6px 0;flex-wrap:nowrap}
+.donesign .frow>label{flex:0 0 72px;min-width:0;margin-right:8px}
+.donesign .frow>input,.donesign .frow>.seg{flex:1 1 auto;min-width:0;margin-right:0}
+.donesign input[type=text]{min-height:48px;max-width:none}
+.donesign .seg button{min-height:48px;min-width:48px;flex:1 1 auto;padding:0 6px;font-size:var(--t-s);line-height:1.15}
+.donesign [data-role=ded-note]{display:none}
+/* the English wishes are long: the whole width, the row's name kept for screen readers only */
+html[data-ui=en] .donesign [data-k=dedWish]>label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+html[data-ui=en] .donesign [data-k=dedWish]>.seg{flex-wrap:nowrap}
+html[data-ui=en] .donesign [data-k=dedWish] button{flex:2 1 0;min-width:0}
+html[data-ui=en] .donesign [data-k=dedWish] button:last-child{flex:1 1 0}
+html[data-ui=en] .donesign .frow>label{flex-basis:84px}
+html.phone .donesign .frow{flex-direction:row;align-items:center}
+html.phone .donesign .frow>label{margin-bottom:0}
+.donemain{display:flex;flex-direction:column;margin:var(--sp-3) 0 0}
+.donemain button{margin:0 0 8px;width:100%}
+.donemore{display:flex}
+.donemore button{flex:1 1 0;min-width:0;margin-right:8px;padding:0 4px;line-height:1.2}
+.donemore button:last-child{margin-right:0}
+html.phone .donemain button.big{min-height:52px}
+html.phone .donemore button{min-height:48px;font-size:var(--t-s)}
+@media (max-height:760px){
+  .donesign{margin-top:8px}
+  .donewhat{font-size:var(--t-s);line-height:1.3}
+  .donemain{flex-direction:row;margin-top:8px}
+  .donemain button{flex:1 1 0;min-width:0;margin:0 8px 8px 0}
+  .donemain button:last-child{margin-right:0}
+}
+.exp.fin,html.phone .exp.fin{display:flex;flex-direction:column;overflow:hidden;padding:0}
+.fin .finhead{flex:none;display:flex;align-items:center;padding:calc(6px + var(--edge-t)) calc(16px + var(--edge-r)) 6px calc(16px + var(--edge-l));border-bottom:2px solid #000}
+.fin .finhead button{flex:none;margin-right:12px}
+.fin .finhead h1{flex:1 1 0;min-width:0}
+.fin .finbody{flex:1 1 0;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:6px calc(16px + var(--edge-r)) 12px calc(16px + var(--edge-l))}
+.fin .finbody>*{max-width:720px;margin-left:auto;margin-right:auto}
+.fin .finfoot{flex:none;border-top:2px solid #000;padding:8px calc(16px + var(--edge-r)) calc(8px + var(--edge-b)) calc(16px + var(--edge-l))}
+.fin .finfoot button{display:block;width:100%;max-width:720px;margin:0 auto}
+.fin .prevbox canvas{max-height:38vh}
+.fin .advbtn{max-width:none}
+html.phone .fin .finhead,html.phone .fin .finbody,html.phone .fin .finfoot{padding-left:calc(10px + var(--edge-l));padding-right:calc(10px + var(--edge-r))}
+/* UX:finish end */
+
+/* UX:chant -- the 選項 sheet, the 圓滿 page and the counter (design 3.12) */
+.chend{justify-content:flex-start;padding:0 8px}
+.chend>:first-child{margin-top:auto}
+.chend>:last-child{margin-bottom:auto}
+.chend>*{flex:none}
+.chend .btnrow{margin-top:12px}
+.chend .btnrow button{min-width:120px;min-height:56px;margin:0 6px 8px}
+@media (max-height:560px){.chend .big{font-size:40px}.chend{font-size:18px}.chend .btnrow{margin-top:4px}}
+.chcur{white-space:nowrap}
+.chhint{flex:none;min-height:35px;font-size:22px;line-height:35px;text-align:center}
+.chhint.full{font-size:28px}
+.chsmall{min-width:56px}
+html:not(.phone) .chcount .chbar>button{min-height:56px}
+[data-role=chant-options] .chpace button{min-width:56px}
+[data-role=chant-options] .note{margin:2px 0 6px}
+[data-role=chant-options] .btnrow{justify-content:flex-start;margin-top:8px}
+[data-role=chant-options] .btnrow>*{margin:0 10px 0 0}
+html.phone [data-role=chant-options] .frow:not([data-k=dedTo]){flex-direction:row;align-items:center;flex-wrap:nowrap;margin:4px 0}
+html.phone [data-role=chant-options] .frow:not([data-k=dedTo]) label{flex:none;width:80px;min-width:0;margin:0 6px 0 0}
+html.phone [data-role=chant-options] .frow:not([data-k=dedTo]) .seg{flex:1 1 0;min-width:0}
+html.phone [data-role=chant-options] .seg button{min-width:44px;padding:0 4px}
+html.phone [data-role=chant-options] .chpace{flex:1 1 0;justify-content:space-between}
+html.phone [data-role=chant-options] .chpace span{min-width:0}
+/* the English wishes are long: under their label, three across */
+html.phone[data-ui=en] [data-role=chant-options] .frow[data-k=dedWish]{flex-direction:column;align-items:stretch}
+html.phone[data-ui=en] [data-role=chant-options] .frow[data-k=dedWish] .seg{flex:none;flex-wrap:nowrap}
+html.phone[data-ui=en] [data-role=chant-options] .frow[data-k=dedWish] .seg button{flex:1 1 0;min-width:0;font-size:14px;line-height:1.2}
+html[data-ui=en] [data-role=chant-options] .frow label{font-size:15px;line-height:1.25}
+/* UX:chant end */
+/* UX:integrate -- the read-only view's bar in landscape: the English 儲存／分享 stays inside its column */
+html[data-ui=en] .practice.land .pbar [data-act=export]{padding:0 2px;font-size:var(--t-s);line-height:1.15}
+/* UX:integrate -- a short window (phone landscape, a 600 px laptop): 調整選項 keeps 開始 on screen */
+@media (max-height:640px) and (orientation:landscape){
+  [data-screen=setup] .frow[data-k=script]{flex-direction:row;align-items:center;margin-top:4px;margin-bottom:4px}
+  [data-screen=setup] .frow[data-k=script]>label{flex:none;margin:0 12px 0 0}
+  [data-screen=setup] .frow[data-k=script]>.seg{flex:1 1 0;min-width:0}
+  html:not(.phone) [data-screen=setup] .frow[data-k=mode]{margin-top:4px;margin-bottom:0}
+  html:not(.phone) [data-screen=setup] .startrow{margin-top:4px}
+  [data-screen=setup] .crumbs{display:none}
+}

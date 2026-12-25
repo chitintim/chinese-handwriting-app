@@ -49,8 +49,95 @@
     }
     return t;
   }
+  // ---- what a copy freezes of the pen (copy.pen; Model.penOf) and, on finishing / archiving, of the learned pressure (copy.pen.cal)
+  var PEN_KEYS = ['brush', 'custom', 'inkWidth', 'pressRange', 'stab', 'pressure'];
+  var CAL_KEYS = ['pressFloor', 'pressLo', 'pressHi', 'pressNm', 'pressCal', 'pressKnots'];
+  function clone(v) { return v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; }
+  function penSnap(st) {
+    var o = {};
+    PEN_KEYS.forEach(function (k) { if (k !== 'custom' || st.brush === 'custom') o[k] = clone(st[k]); });
+    return o;
+  }
+  function calSnap(st) {
+    var o = {};
+    CAL_KEYS.forEach(function (k) { o[k] = clone(st[k]); });
+    return o;
+  }
+  function finished(c) { return !!c.completedAt || c.status === 'archived'; }
+  // ink keys of a copy -> {sig: ink in a 落款 cell (s0..s499), ded: ink in a 迴向給 cell (s500..)}. A copy of before keyv 2 numbered every cell in one row: its 落款 is the tail.
+  function signKeys(c, keys) {
+    var D = MX.Closing.DED_KEY, out = { sig: false, ded: false }, tail = Infinity, n;
+    if (!(c.keyv >= 2) && c.signStr && (!c.cfg || c.cfg.sign !== false)) {
+      n = Array.from(c.signStr).filter(function (ch) { return !/\s/.test(ch); }).length;
+      if (n) tail = Math.max(0, (c.total || 0) - n);
+    }
+    keys.forEach(function (k) {
+      if (k.charAt(0) === 's') { if (+k.slice(1) < D) out.sig = true; else out.ded = true; }
+      else if (!(c.keyv >= 2) && +k >= tail) out.sig = true;
+    });
+    return out;
+  }
+  // the cells of copy `id` that hold strokes in the store
+  function storedInk(id) {
+    var pre = 'ink:' + id + ':';
+    return Store.keys(pre).filter(function (k) { var v = Store.get(k); return v && v.length; }).map(function (k) { return k.slice(pre.length); });
+  }
+  function inkKeys(c) {
+    return c.ink ? Object.keys(c.ink).filter(function (k) { return c.ink[k] && c.ink[k].length; }) : storedInk(c.id);
+  }
+
+  // ---- the signature cells: 'sig' = 落款 (s0..s499), 'ded' = 迴向給 (s500..), null = any other cell. Their characters follow copy.sig / copy.ded.
+  function signGroup(k) { return k.charAt(0) === 's' ? (+k.slice(1) < MX.Closing.DED_KEY ? 'sig' : 'ded') : null; }
+  // do two values of copy.sig / copy.ded write the same characters? (undefined = not recorded: compatible)
+  function sameSign(g, a, b) {
+    if (a === undefined || b === undefined) return true;
+    if (g === 'ded') return JSON.stringify(MX.Closing.dedOf(a)) === JSON.stringify(MX.Closing.dedOf(b));
+    var x = MX.Closing.sigOf(a), y = MX.Closing.sigOf(b);
+    return [x.name, x.date, x.word, x.dizi, x.hui].join() === [y.name, y.date, y.word, y.dizi, y.hui].join();
+  }
+  // ---- what 清除 took out of a copy (sys:cleared:<copyId>): {at, cells: {<ink key>: [stored strokes]}, sig?, ded?, prev?}. sig / ded = what the signature cells of this layer were
+  // written under. A newer clear goes on top; an older entry it cannot take in (the same cell with other writing, or written under another signature) stays in prev: nothing is dropped.
+  function clearedLayers(rec) { var a = []; for (; rec; rec = rec.prev) a.push(rec); return a; }
+  function chainLayers(list) {
+    var top = null;
+    for (var i = list.length - 1; i >= 0; i--) if (Object.keys(list[i].cells).length) { var l = assign({}, list[i]); l.prev = top || undefined; top = l; }
+    return top;
+  }
+  function stackCleared(layer, rec) {
+    var top = { at: Date.now(), cells: assign({}, layer.cells), sig: layer.sig, ded: layer.ded }, out = [top];
+    function has(g) { return Object.keys(top.cells).some(function (k) { return signGroup(k) === g; }); }
+    clearedLayers(rec).forEach(function (old) {
+      var rest = {};
+      Object.keys(old.cells).forEach(function (k) {
+        var g = signGroup(k), fits = !g || !has(g) || sameSign(g, top[g], old[g]);
+        if (fits && top.cells[k] === undefined) {
+          if (g && !has(g)) top[g] = old[g];
+          top.cells[k] = old.cells[k];
+        } else if (!fits || JSON.stringify(top.cells[k]) !== JSON.stringify(old.cells[k])) rest[k] = old.cells[k];
+      });
+      out.push({ at: old.at, cells: rest, sig: old.sig, ded: old.ded });
+    });
+    return chainLayers(out);
+  }
+
   var META = ['id', 'textId', 'sectionId', 'status', 'createdAt', 'updatedAt', 'cfg', 'signStr', 'pos', 'activeMs',
-    'filled', 'total', 'completedAt', 'archivedAt', 'bodyN', 'nTitle', 'nSign', 'keyv', 'fp', 'fpAck', 'libv', 'ded', 'nDed'];       // ded = 迴向給 of this copy {to, wish} (Closing.dedOf), taken from the settings when the copy is made
+    'filled', 'total', 'completedAt', 'archivedAt', 'bodyN', 'nTitle', 'nSign', 'keyv', 'fp', 'fpAck', 'libv', 'ded', 'nDed', 'dedOwn', 'sig', 'pen'];
+  // fields a tab may not know about (set by another tab): never erased by writing a record without them. A 迴向給 removed on purpose is null, not undefined.
+  var KEEP_META = ['sig', 'pen', 'ded', 'dedOwn'];       // ded = 迴向給 of this copy {to, wish} (Closing.dedOf), taken from the settings when the copy is made
+  // per copy, those fields (as JSON) as this tab last read or wrote them: it writes one only when it changed it itself, else the stored value stays (saveMeta)
+  var seenOf = new WeakMap();
+  function seen(c) { var s = seenOf.get(c); if (!s) seenOf.set(c, s = {}); return s; }
+  // a session without IndexedDB (mode 'ls' | 'mem'): the settings it started from, to tell what the user changed in it (Store lays only that over the stored settings later)
+  var base = null, earlier = [];
+  // learned from the pen, not chosen: never laid over what the device had learned
+  var LEARNED = ['pressFloor', 'pressN', 'pressLo', 'pressHi', 'pressCal', 'pressMx', 'pressMd', 'pressNm', 'pressKnots', 'upgrading'];
+  function noteBlind() {
+    var changed = earlier.slice();
+    Object.keys(M.settings).forEach(function (k) {
+      if (LEARNED.indexOf(k) < 0 && changed.indexOf(k) < 0 && JSON.stringify(M.settings[k]) !== base[k]) changed.push(k);
+    });
+    Store.set('sys:blind', { changed: changed });
+  }
 
   var M = MX.Model = {
     CONTENT_KEYS: CONTENT_KEYS, CFG_KEYS: CFG_KEYS, normCfg: normCfg, DEF_CFG: DEF_CFG, DEF_SETTINGS: DEF_SETTINGS,
@@ -58,7 +145,9 @@
 
     // Library sections: a copy / completion record without sectionId (everything stored before the multi-text library) belongs to section 'main'.
     sid: function (c) { return (c && c.sectionId) || 'main'; },
-    SCHEMA: 8,
+    SCHEMA: 9,
+    PEN_KEYS: PEN_KEYS,
+    signGroup: signGroup, sameSign: sameSign, clearedLayers: clearedLayers, chainLayers: chainLayers, stackCleared: stackCleared,
 
     init: function () {
       // Stored-data schema marker. Records only ever gain optional fields (defaults are merged below).
@@ -81,18 +170,25 @@
       //           is loaded, and again after an import) gives each copy without one the fingerprint of the CURRENT library text, the best that can be done for writings made before
       //           (a copy opened before that happens adopts it too, Model.checkFp). Copies, ink and tallies are otherwise untouched; the new device-local keys sys:lastBackup /
       //           sys:backupSnooze / sys:lastPartial are not part of a backup. A wrapper of version 1 (older backups) is still read.
-      var sv = Store.get('schema');
-      if (!(sv >= M.SCHEMA)) M.migrate(sv || 0);
+      //   8 -> 9: written is written. Each copy keeps its own signature (copy.sig, Closing.sigOf) and pen (copy.pen). Every finished, archived or 落款-inked copy gets the signature of the
+      //           stored settings and every copy with ink their pen (finished / archived: the learned pressure too) = exactly what they show now. The export screen's date / 敬語 /
+      //           迴向偈 (settings.exp) move into copy.sig.x of every copy with ink. A device with settings keeps its script choice (picked.libScript). No date of a copy changes.
+      var sv = Store.get('schema'), idb = Store.mode() === 'idb';
+      // without IndexedDB and with nothing stored (perhaps only because it was slow to open) there is nothing to migrate and no mark to leave
+      if (!(sv >= M.SCHEMA) && (idb || Store.get('settings') !== undefined || Store.keys('copy:').length)) M.migrate(sv || 0);
       M.settings = assign({}, DEF_SETTINGS, Store.get('settings'));
       var raw = Store.get('settings');
       if (raw && typeof raw === 'object' && raw.inputMode === undefined) M.settings.inputMode = legacyInput(raw);       // settings written before 書寫工具 (also a backup of an older build)
       if (['auto', 'pen', 'touch'].indexOf(M.settings.inputMode) < 0) M.settings.inputMode = 'auto';       // 書寫工具
       PAD_KEYS.concat(['acceptTouch', 'phoneTouch']).forEach(function (k) { delete M.settings[k]; });
       // 介面語言 (繁 / 简 / EN): a device with data keeps 繁 as before, a new device follows the browser language
-      M.settings.uiLang = MX.I18n.start(raw && typeof raw === 'object' ? raw.uiLang : undefined, !!raw || Store.keys('copy:').length > 0);
+      var lang = (raw && typeof raw === 'object' && raw.uiLang) || Store.get('sys:uiLang');
+      M.settings.uiLang = MX.I18n.start(lang, !!raw || Store.keys('copy:').length > 0);
       M.settings.picked = assign({}, M.settings.picked);      // own copy (never the DEF_SETTINGS object)
       if (M.settings.tplStyle === 'dotted') M.settings.tplStyle = 'dots';   // older builds: dotted outline -> halftone dots
       if (MX.Device) MX.Device.apply(); else M.applyEdge();
+      // 經文繁簡 follows 介面語言 until it is chosen: here only for settings that do not hold it yet (a new device); afterwards on a language change (followScript)
+      if (!(raw && raw.libScript !== undefined) && !M.settings.picked.libScript) M.settings.libScript = MX.I18n.lang === 'simp' ? 'simp' : 'trad';
       if (M.settings.screenType !== 'eink' && M.settings.screenType !== 'normal') {      // 螢幕類型: first start on this device
         M.settings.screenType = MX.Device ? MX.Device.defaultScreen() : 'eink';
         if (M.settings.screenType === 'normal' && !(M.settings.picked && M.settings.picked.gridLook)) M.settings.gridLook = 'light';
@@ -100,8 +196,36 @@
       M.copies = {};
       Store.keys('copy:').forEach(function (k) {
         var c = Store.get(k);
-        if (c && c.id) { c.cfg = assign({}, DEF_CFG, normCfg(c.cfg)); if (!c.sectionId) c.sectionId = 'main'; M.copies[c.id] = c; }
+        if (c && c.id) {
+          c.cfg = assign({}, DEF_CFG, normCfg(c.cfg)); if (!c.sectionId) c.sectionId = 'main'; M.copies[c.id] = c;
+          KEEP_META.forEach(function (f) { seen(c)[f] = JSON.stringify(c[f]); });
+        }
       });
+      // a brand-new device: keep the detected language at once. Once there is a copy, a device with nothing stored counts as an old one and turns 繁
+      // (without IndexedDB it goes beside the settings, so that it can never replace the stored ones)
+      if (!raw && !Object.keys(M.copies).length) { if (idb) Store.set('settings', { uiLang: M.settings.uiLang }); else Store.set('sys:uiLang', M.settings.uiLang); }
+      base = null;
+      if (!idb) {
+        base = {};
+        Object.keys(M.settings).forEach(function (k) { base[k] = JSON.stringify(M.settings[k]); });
+        earlier = ((Store.get('sys:blind') || {}).changed || []).slice();
+        noteBlind();
+      }
+    },
+    // At every start of the app (main.js boot): a written copy without its signature or pen gets them again, as at migration (a tab of an older build left open over an update writes the record without them).
+    // One pass over the keys, and only when some copy lacks something.
+    backfillWritten: function () {
+      var raw = Store.get('settings');
+      // no settings stored: a signature made now would be an empty one, frozen for good. It is left to the start that has them.
+      if (!raw || !Object.keys(raw).some(function (k) { return k !== 'uiLang'; })) return;
+      var need = Object.keys(M.copies).filter(function (id) { var c = M.copies[id]; return !c.pen || !MX.Closing.sigFrozen(c.sig) || (finished(c) && !c.pen.cal); });
+      if (!need.length) return;
+      var ink = {};
+      Store.keys('ink:').forEach(function (k) {
+        var v = Store.get(k), at = k.lastIndexOf(':'), id = k.slice(4, at);
+        if (v && v.length) (ink[id] || (ink[id] = [])).push(k.slice(at + 1));
+      });
+      need.forEach(function (id) { var c = M.copies[id]; if (M.backfill(c, M.settings, ink[id] || [])) M.saveMeta(c); });
     },
     migrate: function (from) {
       if (from < 2) {
@@ -162,9 +286,165 @@
         }
       }
       if (from < 7) Store.del('sys:padTip');
-      Store.set('schema', M.SCHEMA);
+      if (from < 8) Store.set('schema', 8);
+      var errs = Store.writeErrors();
+      M.migrateCopies();
+      // Done only once it is all stored: until then the next start migrates again, from the settings the copies were shown with (settings.upgrading, M.beforeUpgrade)
+      Store.idle().then(function () {
+        if (Store.writeErrors() !== errs) return;
+        var s = Store.get('settings');
+        if (s && s.upgrading) { s = assign({}, s); delete s.upgrading; Store.set('settings', s); if (M.settings) delete M.settings.upgrading; }
+        Store.set('schema', M.SCHEMA);
+      });
     },
-    saveSettings: function () { Store.set('settings', M.settings); if (MX.Device) MX.Device.refresh(); else M.applyEdge(); },
+    // a stored settings object (this device's or a backup file's) -> {st: the settings its older copies were shown with, x: expOverrides, at: when they were replaced (undefined = they were not)}
+    beforeUpgrade: function (raw) {
+      var u = raw && raw.upgrading, st = u && u.st && typeof u.st === 'object' ? u.st : raw;
+      return { st: st, x: M.expOverrides(st && st.exp), at: st === raw ? undefined : u.at };
+    },
+    migrateCopies: function () {
+      var raw = Store.get('settings'), has = !!raw && typeof raw === 'object', was = M.beforeUpgrade(has ? raw : null), st = assign({}, DEF_SETTINGS, was.st), x = was.x;
+      // the settings first, holding what they were: a write that fails or a restart half way loses nothing
+      if (has && was.at === undefined) {
+        var s9 = assign({}, raw, { upgrading: { at: Date.now(), st: raw } });
+        s9.picked = assign({}, raw.picked, { libScript: true });
+        if (x) { M.expDefaults(s9, x); s9.exp = assign({}, raw.exp); delete s9.exp.dateStyle; delete s9.exp.suffix; delete s9.exp.hui; }
+        if (s9.dedTo && !s9.chantDed) s9.chantDed = { to: s9.dedTo, wish: s9.dedWish };       // chanting keeps the name it showed
+        Store.set('settings', s9);
+      }
+      Store.keys('copy:').forEach(function (k) {
+        var c = Store.get(k);
+        if (!c || !c.id || c.createdAt > was.at) return;       // (made after the first try: under the new settings)
+        var m = assign({}, c);
+        if (M.backfill(m, st, storedInk(c.id), x)) Store.set(k, m);
+      });
+    },
+    // the date style / 敬語 / 迴向偈 an older export screen remembered for every work (settings.exp) as copy.sig.x; undefined when there are none
+    expOverrides: function (exp) {
+      if (!exp || typeof exp !== 'object') return undefined;
+      return MX.Closing.sigOf({ x: { date: exp.dateStyle, word: exp.suffix, hui: exp.hui === undefined ? undefined : !!exp.hui } }).x;
+    },
+    // ... and as the defaults of new copies, into the settings object `st` (they applied to every later work)
+    expDefaults: function (st, x) {
+      if (x.date !== undefined) st.sigDate = x.date;
+      if (x.word !== undefined) st.sigWord = x.word;
+      if (x.hui !== undefined) st.sigHui = x.hui;
+    },
+    // Fill what a copy of an older build lacks, from the settings `st` it was shown with; cells = its inked cell keys, x = expOverrides. Never replaces what the copy holds.
+    // -> true when `c` (changed in place, its sig / pen objects are not) got something
+    backfill: function (c, st, cells, x) {
+      var changed = false, open = !MX.Closing.sigFrozen(c.sig);       // (a signature the copy already holds gets no override of another device)
+      if (open && (finished(c) || signKeys(c, cells).sig)) {
+        c.sig = assign(MX.Closing.sigSetting(st), c.sig && c.sig.x ? { x: c.sig.x } : null);
+        changed = true;
+      }
+      if (open && x && !(c.sig && c.sig.x)) { c.sig = assign({}, c.sig, { x: clone(x) }); changed = true; }
+      // the export choices become the defaults (expDefaults): a copy not yet signed keeps the 落款 it showed before that (Closing.sigFor)
+      if (open && x && !MX.Closing.sigFrozen(c.sig)) { c.sig = assign({}, c.sig, { scr: { date: st.sigDate, word: st.sigWord, hui: !!st.sigHui } }); changed = true; }
+      if (!c.pen && cells.length) { c.pen = penSnap(st); changed = true; }
+      if (c.pen && !c.pen.cal && finished(c)) { c.pen = assign({}, c.pen, { cal: calSnap(st) }); changed = true; }
+      return changed;
+    },
+
+    // ---- written is written: a copy's own signature and pen
+    // {sig: ink in a 落款 cell, ded: ink in a 迴向給 cell}: while there is, that part of the signature cannot change
+    signInk: function (c) { return signKeys(c, inkKeys(c)); },
+    // freezeSig / freezePen only set the field: the record is stored by the flush that stores the ink that fixes it, after that ink (a record written first, at pen-up,
+    // could hold the ink writes back and lose them when the page closes at once)
+    freezeSig: function (c) {
+      if (!MX.Closing.sigFrozen(c.sig)) {
+        var none = !c.sig;
+        c.sig = MX.Closing.sigFor(c);
+        if (none) seen(c).sig = JSON.stringify(c.sig);       // a first freezing fills only an empty place: what another tab stored stays
+      }
+      return c.sig;
+    },
+    freezePen: function (c) {
+      if (!c.pen) { c.pen = penSnap(M.settings); seen(c).pen = JSON.stringify(c.pen); }
+      return c.pen;
+    },
+    // finishing / archiving: everything about how the work looks
+    freezeWork: function (c) {
+      M.freezeSig(c);
+      M.freezePen(c);
+      if (!c.pen.cal) c.pen = assign({}, c.pen, { cal: calSnap(M.settings) });
+      M.saveMeta(c);
+    },
+    // the settings object the copy's ink is drawn with: the app settings overlaid with copy.pen (a new object; its `picked` is the app's)
+    penOf: function (c) {
+      var o = assign({}, M.settings), p = c && c.pen;
+      if (p && typeof p === 'object') {
+        PEN_KEYS.forEach(function (k) { if (p[k] !== undefined) o[k] = p[k]; });
+        if (p.cal) CAL_KEYS.forEach(function (k) { if (p.cal[k] !== undefined) o[k] = p.cal[k]; });
+      }
+      return o;
+    },
+    // edit this copy's signature {name, date, word, dizi, hui}. false (nothing changed) while the 落款 has ink. A first name also becomes the default for new copies.
+    // The default follows the field letter by letter (nothing is lost if the app is killed); emptied again, it goes back to what it was before this edit. `edit` = one object per field
+    // the writer types in (Form keeps it with the input).
+    setSig: function (c, patch, edit) {
+      if (M.signInk(c).sig) return false;
+      edit = edit || c._edit || (c._edit = {});
+      var cur = assign({}, MX.Closing.sigFor(c), patch), x = cur.x && assign({}, cur.x), st = M.settings, v;
+      if (x) ['date', 'word', 'hui'].forEach(function (k) { if (patch[k] !== undefined) delete x[k]; });       // what the writer sets now replaces the old export override
+      cur.x = x;
+      c.sig = MX.Closing.sigOf(cur);
+      M.saveMeta(c);
+      if (patch.name !== undefined) {
+        v = c.sig.name;
+        if (edit.name === undefined) edit.name = st.name || '';
+        if (!st.name || st.name === c._defName) { st.name = v || edit.name; c._defName = st.name; M.saveSettings(); }      // (_defName: the letters typed after the first keep going to the default; not stored)
+      }
+      return true;
+    },
+    // edit the pen of this copy (c may be null) and the default for new copies
+    setPen: function (c, patch) {
+      var st = M.settings;
+      PEN_KEYS.forEach(function (k) { if (patch[k] !== undefined) st[k] = clone(patch[k]); });
+      ['brush', 'inkWidth'].forEach(function (k) { if (patch[k] !== undefined) { st.picked = assign({}, st.picked); st.picked[k] = true; } });
+      if (c) {
+        var p = assign({}, c.pen || penSnap(st));
+        PEN_KEYS.forEach(function (k) { if (patch[k] !== undefined) p[k] = clone(patch[k]); });
+        if (p.brush === 'custom' && p.custom === undefined) p.custom = clone(st.custom);
+        c.pen = p;
+        M.saveMeta(c);
+      }
+      M.saveSettings();
+    },
+    // 迴向給 of this copy ({to, wish} or anything Closing.dedOf refuses = none). false while its cells have ink. A first name also becomes the default for new copies.
+    // dedOwn: the writer chose this copy's own, so starting it never puts the default back. _dedWish: the wish last chosen here, kept while the name is empty.
+    setDed: function (c, v, edit) {
+      if (M.signInk(c).ded) return false;
+      var d = MX.Closing.dedOf(v), st = M.settings;
+      edit = edit || c._edit || (c._edit = {});
+      if (!edit.ded) edit.ded = { to: st.dedTo, wish: st.dedWish };
+      if (!d && c.ded) c._dedWish = c.ded.wish;
+      c.ded = d || null;
+      c.dedOwn = 1;
+      M.saveMeta(c);
+      if (d && (!MX.Closing.dedSetting() || st.dedTo === c._defDed)) { st.dedTo = d.to; st.dedWish = d.wish; c._defDed = d.to; M.saveSettings(); }
+      else if (!d && c._defDed && st.dedTo === c._defDed) { st.dedTo = edit.ded.to; st.dedWish = edit.ded.wish; c._defDed = st.dedTo; M.saveSettings(); }
+      return true;
+    },
+    // did this copy get a 迴向給 of its own? (a record without the mark, from before it was kept: whatever it holds is its own)
+    ownDed: function (c) { return c.dedOwn === undefined ? !!c.ded : !!c.dedOwn; },
+    // 經文繁簡 chosen by the writer: the library's script and the script of new copies
+    setScriptAll: function (v) {
+      var st = M.settings;
+      v = v === 'simp' ? 'simp' : 'trad';
+      st.libScript = v;
+      st.picked = assign({}, st.picked, { libScript: true });
+      if (st.cfgDefault) st.cfgDefault = assign({}, st.cfgDefault, { script: v });
+      else if (v !== DEF_CFG.script) st.cfgDefault = { script: v };
+      M.saveSettings();
+    },
+    // the interface language changed and no script was chosen: it follows (copies are never touched)
+    followScript: function (lang) {
+      if (!M.settings || (M.settings.picked && M.settings.picked.libScript)) return;
+      M.settings.libScript = lang === 'simp' ? 'simp' : 'trad';
+      M.saveSettings();
+    },
+    saveSettings: function () { Store.set('settings', M.settings); if (base) noteBlind(); if (MX.Device) MX.Device.refresh(); else M.applyEdge(); },
     // Edge safe margins as CSS variables so toolbars, dialogs and scrolling screens keep clear of the screen edge too (see Layout.insets).
     applyEdge: function () {
       try {
@@ -192,12 +472,24 @@
     //   4. without that, the built-in DEF_CFG.
     // The app settings (筆觸, 螢幕類型, 署名 ...) are global and never part of a copy's choices.
     defaultCfg: function () {
-      var d = M.settings && M.settings.cfgDefault;
-      return assign({}, DEF_CFG, d && typeof d === 'object' ? normCfg(pickCfg(d)) : null);
+      var st = M.settings, d = st && st.cfgDefault, c = assign({}, DEF_CFG, d && typeof d === 'object' ? normCfg(pickCfg(d)) : null);
+      if (st && !(st.picked && st.picked.libScript) && st.libScript) c.script = st.libScript;
+      return c;
     },
-    setDefaultCfg: function (cfg) { M.settings.cfgDefault = cfg ? pickCfg(cfg) : null; M.saveSettings(); },
+    setDefaultCfg: function (cfg) {
+      var st = M.settings;
+      if (cfg && cfg.script && cfg.script !== M.defaultCfg().script) { st.libScript = cfg.script; st.picked = assign({}, st.picked, { libScript: true }); }       // a chosen script
+      st.cfgDefault = cfg ? pickCfg(cfg) : null;
+      M.saveSettings();
+    },
     hasTextCfg: function (textId) { return !!Store.get('textcfg:' + textId); },
-    textCfg: function (textId) { var s = Store.get('textcfg:' + textId); return assign(M.defaultCfg(), s ? normCfg(assign({}, s)) : null); },
+    textCfg: function (textId) {
+      var s = Store.get('textcfg:' + textId), c = assign(M.defaultCfg(), s ? normCfg(assign({}, s)) : null);
+      // one's own characters: the title is written only when its row was set for this text (titleOpt; older remembered choices held a title nobody chose).
+      // titleAuto = off by that rule, so the saved picture leaves the typeset title out too
+      if (MX.Library.isCustom(textId) && !c.titleOpt) { c.title = false; c.titleAuto = true; }
+      return c;
+    },
     saveTextCfg: function (textId, cfg) { Store.set('textcfg:' + textId, assign({}, cfg)); },
     // where the choices a text starts with come from: 'text' | 'default' | 'builtin'
     cfgSource: function (textId) { return M.hasTextCfg(textId) ? 'text' : (M.settings.cfgDefault ? 'default' : 'builtin'); },
@@ -352,7 +644,17 @@
     saveMeta: function (c) {
       var o = {};
       META.forEach(function (k) { o[k] = c[k]; });
-      Store.set('copy:' + c.id, o);
+      var was = seen(c), theirs = [], mine = {};
+      KEEP_META.forEach(function (k) {
+        var j = JSON.stringify(o[k]);
+        if (j === was[k]) theirs.push(k); else { mine[k] = was[k]; was[k] = j; }
+      });
+      Store.set('copy:' + c.id, o, { keep: theirs, done: function (ok) {
+        if (!ok) { Object.keys(mine).forEach(function (k) { was[k] = mine[k]; }); return; }       // not stored: still to be written
+        KEEP_META.forEach(function (k) {       // take what is stored, unless it was changed here meanwhile
+          if (o[k] !== undefined && JSON.stringify(c[k]) === was[k]) { c[k] = o[k]; was[k] = JSON.stringify(o[k]); }
+        });
+      } });
     },
     markDirty: function (c, idx) {
       if (!c._dirty) c._dirty = {};
@@ -411,15 +713,19 @@
     },
     archive: function (c) {
       M.flush(c);
+      M.freezeWork(c);
       c.status = 'archived'; c.archivedAt = Date.now();
       M.saveMeta(c);
     },
     remove: function (c) {
       Store.keys('ink:' + c.id + ':').forEach(function (k) { Store.del(k); });
       Store.del('copy:' + c.id);
+      Store.del('sys:cleared:' + c.id);       // the writing kept for 還原清除的字 (js/practice.js)
+      Store.del('sys:put:' + c.id);
       delete M.copies[c.id];
     },
     addDone: function (c) {
+      M.freezeWork(c);
       var d = {
         id: MX.uid(), copyId: c.id, textId: c.textId, sectionId: M.sid(c), script: c.cfg.script, mode: c.cfg.mode,
         date: new Date().toISOString(), ts: Date.now(), duration: c.activeMs
@@ -432,5 +738,6 @@
       Object.keys(M.copies).forEach(function (id) { if (M.copies[id]._dirty) M.flush(M.copies[id]); });
     }
   };
+  MX.I18n.onChange(M.followScript);       // registered before main.js draws the screen again
   MX.I18n.live(M.FP_STR);       // module-level sentences are read through MX.t each time
 })();

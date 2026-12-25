@@ -174,7 +174,7 @@ public class MoBridge {
                             != PackageManager.PERMISSION_GRANTED) {
                         activity.runOnUiThread(() -> activity.requestPermissions(
                                 new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, MainActivity.REQ_STORAGE));
-                        return Lang.s(activity, "需要儲存權限：請在彈出視窗按「允許」，然後再按一次匯出", "需要存储权限：请在弹出窗口按「允许」，然后再按一次导出", "Storage permission needed: tap Allow in the pop-up, then tap Export again");
+                        return Lang.s(activity, "需要儲存權限：請在彈出視窗按「允許」，然後再按一次儲存", "需要存储权限：请在弹出窗口按「允许」，然后再按一次保存", "Storage permission needed: tap Allow in the pop-up, then tap Save again");
                     }
                     File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FOLDER);
                     if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) {
@@ -325,7 +325,7 @@ public class MoBridge {
                 != PackageManager.PERMISSION_GRANTED) {
             activity.runOnUiThread(() -> activity.requestPermissions(
                     new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, MainActivity.REQ_STORAGE));
-            return Lang.s(activity, "需要儲存權限：請在彈出視窗按「允許」，然後再按一次匯出", "需要存储权限：请在弹出窗口按「允许」，然后再按一次导出", "Storage permission needed: tap Allow in the pop-up, then tap Export again");
+            return Lang.s(activity, "需要儲存權限：請在彈出視窗按「允許」，然後再按一次儲存", "需要存储权限：请在弹出窗口按「允许」，然后再按一次保存", "Storage permission needed: tap Allow in the pop-up, then tap Save again");
         }
         File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FOLDER);
         if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) {

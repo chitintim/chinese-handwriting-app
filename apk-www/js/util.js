@@ -144,6 +144,112 @@
     return b;
   };
 
+  // ---- MX.nav (design 5.7): the app's own view of the browser history. history.state.mx = index of the entry inside the app (0 = where the app was opened).
+  //   go(hash)        a new entry                       replace(hash)   the same entry gets another screen (調整選項 -> 書寫, 書寫 -> 圓滿完成)
+  //   back(fallback)  what every 返回 does: history.back() when the app has an entry behind this one, else replace(fallback)
+  //   backTo(hash)    back() when the entry behind shows this route (a form that saves and leaves), else replace(hash)
+  //   amend(hash)     rewrite this entry's address without drawing anything again (list page, search words)
+  //   index()         the current index
+  //   restore()       scroll the .screen back to where this entry was left; a screen that fills itself later calls it again after filling. A new entry starts at 0.
+  //   start(fn) / leave() / enter(key) are the router's (main.js).
+  // Layers (dialogs, sheets, full-screen pages, the 使用說明 the user opened): each open one has an entry of its own on top of the screen's (same address, state.mxl = 1, 2 ...), so
+  // that the browser's Back / iOS swipe back closes the top one and stays on the screen. sync() makes the entries match what is open: it is called when a layer opens (at once, while the
+  // tap still counts), and after one was closed in any other way (on a timer, so that "close this sheet, open that one" keeps the same entry). go / replace / back / backTo first
+  // take the layer entries away, so none is ever left behind a new screen. The APK needs none of this (Android Back is __moHandleBack).
+  MX.nav = (function () {
+    // The browser keeps only about 50 entries and drops the oldest, after which back() from the oldest one left does nothing: `floor` is the index of that oldest entry.
+    var floor = 0;
+    function setFloor(f) { floor = f; try { sessionStorage.setItem('mx:navFloor', String(f)); } catch (e) { /* ignore */ } }
+    var cur = 0, curHash = null, hashes = [], scroll = {}, shown = null, pending = null, arrived = null;
+    function idxOf(st) { return st && typeof st.mx === 'number' ? st.mx : null; }
+    function stamp(i) { try { history.replaceState(Object.assign({}, history.state, { mx: i }), ''); } catch (e) { /* ignore */ } }
+    function note() { curHash = location.hash; hashes[cur] = curHash; }
+    var leaving = null;       // a history.back() of 返回 is under way: a second press before it lands must not step twice (out of the app)
+    function arrived_() { clearTimeout(leaving); leaving = null; }
+    function stepBack() { if (leaving) return; leaving = setTimeout(arrived_, 1000); history.back(); }
+    function arrive() {
+      arrived_();
+      var i = idxOf(history.state);
+      if (i === null) {       // a new entry: whatever was ahead of it is gone
+        i = cur + 1;
+        Object.keys(scroll).forEach(function (k) { if (+k >= i) delete scroll[k]; });
+        hashes.length = i;
+        stamp(i);
+        if (i - (history.length - 1) > floor) setFloor(i - (history.length - 1));
+      } else if (i === cur && location.hash === curHash) return;
+      cur = i; note();
+      if (arrived) arrived();
+    }
+    var busy = null, queued = null;       // busy: a history.go of our own is under way; queued: a navigation waiting for it
+    function depth() { var st = history.state; return (st && st.mxl) || 0; }
+    function settled() { clearTimeout(busy); busy = null; sync(); }
+    // no popstate after all: let go of the lock and do what waits, but never step back a second time (a late popstate and a second step would leave the screen)
+    function gaveUp() { busy = null; var q = queued; queued = null; if (q) q(); }
+    function sync() {
+      if (busy || window.MoBridge) return;
+      var have = depth(), want = queued ? 0 : layerCount();
+      if (have > want) {
+        busy = setTimeout(gaveUp, 3000);
+        history.go(want - have);
+        return;
+      }
+      if (queued) { var q = queued; queued = null; q(); return; }
+      while (have < want) {
+        try { history.pushState(Object.assign({}, history.state, { mxl: have + 1 }), ''); } catch (e) { return; }       // WebKit limits how often: the layer then works without an entry
+        have++;
+        if (cur - (history.length - 1 - have) > floor) setFloor(cur - (history.length - 1 - have));
+      }
+    }
+    function when(fn) { if (window.MoBridge || (!busy && !depth())) fn(); else { queued = fn; sync(); } }
+    // the history moved between a screen's own entry and its layer entries, not by us: Back closes what is above the entry; Forward onto a layer that is gone goes straight back
+    function moved() {
+      var have = depth(), open = layerCount();
+      while (have < open && backLayer()) open--;
+      sync();
+    }
+    function screenEl() { return document.querySelector('#app > .screen'); }
+    function path(hash) { return String(hash || '').split('?')[0].replace(/\/+$/, ''); }
+    ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(function (t) { window.addEventListener(t, function () { pending = null; }, { capture: true, passive: true }); });      // the user's own scrolling wins
+    var N = {
+      start: function (fn) {
+        arrived = fn;
+        var i = idxOf(history.state);
+        cur = i === null ? 0 : i; stamp(cur); note();
+        try { setFloor(i === null ? 0 : Math.min(cur, +sessionStorage.getItem('mx:navFloor') || 0)); } catch (e) { /* ignore */ }
+        window.addEventListener('hashchange', arrive);
+        // two neighbouring entries with the same address fire no hashchange
+        window.addEventListener('popstate', function () {
+          arrived_();
+          if (busy) { settled(); return; }       // our own step
+          var k = idxOf(history.state);
+          if (k === null || location.hash !== curHash) return;       // another address: hashchange does it
+          if (k !== cur) arrive(); else moved();
+        });
+      },
+      index: function () { return Math.max(0, cur - floor); },           // how many entries back() can still go
+      sync: sync,
+      go: function (hash) { when(function () { location.hash = hash; }); },
+      replace: function (hash) { when(function () { N.replaceNow(hash); }); },
+      replaceNow: function (hash) {
+        try { history.replaceState({ mx: cur }, '', location.pathname + location.search + hash); } catch (e) { location.replace(hash); return; }
+        curHash = null;
+        setTimeout(function () { window.dispatchEvent(new HashChangeEvent('hashchange')); }, 0);       // like location.replace: asynchronous, and heard by every hashchange listener
+      },
+      back: function (fallback) { when(function () { if (N.index() > 0) stepBack(); else N.replaceNow(fallback || '#/'); }); },
+      backTo: function (hash) { when(function () { if (N.index() > 0 && path(hashes[cur - 1]) === path(hash)) stepBack(); else N.replaceNow(hash); }); },
+      amend: function (hash) { try { history.replaceState(history.state, '', hash); note(); } catch (e) { /* ignore */ } },
+      leave: function () { var el = screenEl(); if (el && shown) scroll[shown.idx] = { key: shown.key, top: el.scrollTop }; pending = null; },
+      enter: function (key) { shown = { idx: cur, key: key }; var s = scroll[cur]; pending = s && s.key === key && s.top > 0 ? s.top : null; },
+      restore: function () {
+        var el = screenEl();
+        if (pending === null || !el) return;
+        el.scrollTop = pending;
+        if (Math.abs(el.scrollTop - pending) < 2) pending = null;
+      }
+    };
+    return N;
+  })();
+
   var toastEl = null, toastTimer = null, toastLater = null;
   // a toast for the NEXT screen (a route change clears the layer, so a message about what happened just before it is shown after the route is drawn): main.js calls MX.toastShowPending()
   MX.toastNext = function (msg, ms) { toastLater = [msg, ms]; };
@@ -159,22 +265,119 @@
     }, ms || 2600);
   };
 
-  // modal({title, body: Node|Node[], buttons:[{label, primary, keep, onClick}]}) -> {close, el}
-  var modalStack = [];
-  MX.modal = function (o) {
-    var bg = h('div', { class: 'modal-bg' });
-    var box = h('div', { class: 'modal', role: 'dialog' });
-    var api = {
-      el: box,
-      close: function () {
-        var at = modalStack.indexOf(api);
-        if (at >= 0) modalStack.splice(at, 1);
-        if (bg.parentNode) bg.parentNode.removeChild(bg);
-        if (o.onClose) o.onClose();
+  // ---- dialogs. MX.modal({title, body: Node|string|Array, buttons: [{label, primary, keep, cls, act, onClick(api)}], label, onClose}) -> {el, bg, close}
+  // MX.overlay(el, onClose) -> {el, bg, close}: a full-screen page (儲存作品, 列印練習紙, the edge test).
+  // MX.sheet({title, body, role, onClose}) -> {el, body, close}: a modal with a sticky head (title left, 完成 right); body = the node the contents are in; role = its data-role.
+  // All three are dialogs: named (the title or first heading), focus goes into them and stays there, Esc and Android Back close the top one, and focus returns to where it was.
+  var modalStack = [], dlgSeq = 0;
+  function topModal() {       // a route change empties #layer: what went with it is forgotten
+    while (modalStack.length) { var m = modalStack[modalStack.length - 1]; if (m.bg.parentNode) return m; modalStack.pop(); }
+    return null;
+  }
+  // The layers Back can close: the open dialogs, and the 使用說明 when the user opened it (one that opened by itself takes no history entry)
+  function layerCount() {
+    topModal();
+    return modalStack.filter(function (m) { return m.bg.parentNode; }).length + (MX.Intro && MX.Intro.byUser && MX.Intro.byUser() ? 1 : 0);
+  }
+  function backLayer() {
+    if (introOpen()) return MX.Intro.close('back');
+    return MX.closeTopModal();
+  }
+  // ---- focus. WebKit does not focus a button that is tapped, so the last control pressed is remembered; a control that was rebuilt since is found again by its data- attributes.
+  var pressed = null;
+  window.addEventListener('click', function (e) { var c = e.target.closest && e.target.closest('button, a[href], input, summary'); pressed = c ? { el: c, at: Date.now() } : null; }, true);
+  function describe(el) {
+    if (!el || el === document.body || !el.getAttribute) return null;
+    var sel = el.tagName.toLowerCase(), own = '', up = '';
+    ['data-act', 'data-k', 'data-v', 'data-text', 'data-cat', 'data-section', 'data-copy', 'data-lang', 'data-name', 'data-role', 'id'].forEach(function (a) {
+      var v = el.getAttribute(a), p;
+      if (v !== null) own += '[' + a + '="' + v.replace(/["\\]/g, '\\$&') + '"]';
+      else if (a === 'data-k' || a === 'data-copy' || a === 'data-text') { p = el.parentElement && el.parentElement.closest('[' + a + ']'); if (p) up += '[' + a + '="' + p.getAttribute(a).replace(/["\\]/g, '\\$&') + '"] '; }
+    });
+    return own || up ? up + sel + own : null;
+  }
+  function focusOn(el) { try { el.focus({ preventScroll: true }); } catch (e) { /* ignore */ } return document.activeElement === el; }
+  // the screen's heading (or the screen itself): where focus goes on a new screen
+  MX.focusScreen = function () {
+    var sc = document.querySelector('#app > .screen, #app > .practice');
+    if (!sc) return;
+    var el = sc.querySelector('h1, [data-role="phone-title"]');
+    if (!el || !el.getClientRects().length) el = sc;
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    el.setAttribute('data-routefocus', '');
+    focusOn(el);
+  };
+  MX.focusInfo = function () {
+    var a = document.activeElement;
+    if (!a || !document.getElementById('app').contains(a)) return null;
+    return a.hasAttribute('data-routefocus') ? ':screen' : describe(a);
+  };
+  // focus back to `el`, else to the control that replaced it, else to the screen; only while nothing else has the focus
+  MX.focusBack = function (el, desc) {
+    var a = document.activeElement;
+    if (a && a !== document.body) return;
+    if (el && el.isConnected && focusOn(el)) return;
+    var again = desc && desc !== ':screen' && document.querySelector('#app ' + desc);
+    if (again && focusOn(again)) return;
+    MX.focusScreen();
+  };
+  function focusables(el) {
+    return Array.prototype.filter.call(el.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'), function (e) { return !e.disabled && e.getClientRects().length > 0; });
+  }
+  function introOpen() { return !!(MX.Intro && MX.Intro.isOpen()); }        // the intro dialog (above everything) keeps its own focus and keys
+  function nameDialog(box, label) {
+    var head = box.querySelector('h1, h2');
+    if (head && !label) { if (!head.id) head.id = 'dlg-title-' + (++dlgSeq); box.setAttribute('aria-labelledby', head.id); box.removeAttribute('aria-label'); }
+    else { box.removeAttribute('aria-labelledby'); box.setAttribute('aria-label', label || MX.t('對話框')); }
+  }
+  function openDialog(api, box, label) {
+    var opener = document.activeElement;
+    // (WebKit leaves the focus on the focusable ancestor of a tapped button, or on nothing)
+    if (pressed && Date.now() - pressed.at < 1000 && (!opener || opener.contains(pressed.el))) opener = pressed.el;
+    var desc = describe(opener);
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('tabindex', '-1');
+    api.close = function () {
+      var at = modalStack.indexOf(api);
+      if (at >= 0) modalStack.splice(at, 1);
+      var a = document.activeElement, mine = !a || a === document.body || api.bg.contains(a);
+      if (api.bg.parentNode) api.bg.parentNode.removeChild(api.bg);
+      var back = mine && at >= 0 && opener && opener !== document.body;
+      if (back && opener.isConnected) focusOn(opener);
+      if (api.onClose) api.onClose();
+      if (back) {       // the page behind may have been rebuilt by what was changed in the sheet (now, or shortly after: a name being typed)
+        var again = function () { if (!topModal() && !introOpen()) MX.focusBack(opener, desc); };
+        setTimeout(again, 0); setTimeout(again, 450);
       }
+      setTimeout(MX.nav.sync, 0);
     };
     modalStack.push(api);
-    api.bg = bg;
+    MX.layer().appendChild(api.bg);
+    MX.nav.sync();
+    nameDialog(box, label);
+    setTimeout(function () { if (api.bg.parentNode) nameDialog(box, label); }, 0);       // an overlay is filled after it is made
+    try { box.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    return api;
+  }
+  window.addEventListener('keydown', function (e) {
+    var m = introOpen() ? null : topModal();
+    if (!m) return;
+    if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); e.stopImmediatePropagation(); m.close(); return; }
+    if (e.key === 'Tab') {       // the focus order is made here (browsers differ on which controls Tab reaches)
+      var f = focusables(m.el), at = f.indexOf(document.activeElement), n;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!f.length) { m.el.focus(); return; }
+      if (at < 0) n = e.shiftKey ? f.length - 1 : 0; else n = (at + (e.shiftKey ? -1 : 1) + f.length) % f.length;
+      f[n].focus();
+    }
+  }, true);
+  document.addEventListener('focusin', function (e) {
+    var m = introOpen() ? null : topModal();
+    if (m && !m.bg.contains(e.target)) { try { m.el.focus({ preventScroll: true }); } catch (x) { /* ignore */ } }
+  });
+  MX.modal = function (o) {
+    var bg = h('div', { class: 'modal-bg' });
+    var box = h('div', { class: 'modal' });
+    var api = { el: box, bg: bg, onClose: o.onClose }, row = null;
     if (o.title) box.appendChild(h('h2', { text: o.title }));
     if (o.body) {
       (Array.isArray(o.body) ? o.body : [o.body]).forEach(function (n) {
@@ -182,7 +385,7 @@
       });
     }
     if (o.buttons && o.buttons.length) {
-      var row = h('div', { class: 'btnrow' });
+      row = h('div', { class: 'btnrow' });
       o.buttons.forEach(function (b) {
         row.appendChild(h('button', {
           class: (b.primary ? 'on ' : '') + (b.cls || ''), text: b.label,
@@ -196,31 +399,31 @@
       box.appendChild(row);
     }
     bg.appendChild(box);
-    MX.layer().appendChild(bg);
+    openDialog(api, box, o.label);
+    // the buttons stay in view while the content scrolls, unless they would take over 40 % of the box
+    if (row && row.offsetHeight <= box.clientHeight * 0.4) { box.className += ' stuck'; box.style.scrollPaddingBottom = row.offsetHeight + 'px'; }
     return api;
   };
-  // A full-screen overlay (the export screen, the edge test) that takes part in the modal stack, so Android Back closes it first.
   MX.overlay = function (el, onClose) {
-    var api = {
-      el: el, bg: el,
-      close: function () {
-        var at = modalStack.indexOf(api);
-        if (at >= 0) modalStack.splice(at, 1);
-        if (el.parentNode) el.parentNode.removeChild(el);
-        if (onClose) onClose();
-      }
-    };
-    modalStack.push(api);
-    MX.layer().appendChild(el);
-    return api;
+    return openDialog({ el: el, bg: el, onClose: onClose }, el);
   };
+  MX.sheet = function (o) {
+    var body = h('div', { class: 'sheetbody' }), m;
+    (Array.isArray(o.body) ? o.body : [o.body]).forEach(function (n) { if (n) body.appendChild(typeof n === 'string' ? h('p', { text: n }) : n); });
+    var head = h('div', { class: 'sheethead' }, [h('h2', { class: 'grow', text: o.title }), h('button', { type: 'button', class: 'on', 'data-act': 'done', text: MX.t('完成'), onclick: function () { m.close(); } })]);
+    m = MX.modal({ body: [head, body], onClose: o.onClose });
+    m.el.className += ' sheet mxsheet';
+    if (o.role) m.el.setAttribute('data-role', o.role);
+    return { el: m.el, body: body, close: m.close };
+  };
+  // is a dialog, sheet or full-screen overlay (the intro too) over the page? The writing shortcuts do nothing then.
+  MX.dialogOpen = function () { return !!topModal() || introOpen(); };
   // Close the top-most open modal (Android Back button). Returns true if one was closed.
   MX.closeTopModal = function () {
-    while (modalStack.length) {
-      var m = modalStack.pop();
-      if (m.bg && m.bg.parentNode) { m.close(); return true; }
-    }
-    return false;
+    var m = topModal();
+    if (!m) return false;
+    m.close();
+    return true;
   };
   MX.confirm = function (msg, okLabel, title) {
     return new Promise(function (resolve) {

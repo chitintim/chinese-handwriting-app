@@ -16,7 +16,7 @@
   var BRUSH_W = 190;                     // width of the reveal brush along a median (data units; wider than any stroke)
   var BACK = 70;                         // the reveal starts this far behind the first median point (medians start inside the outline)
 
-  var manifest = null, manifestP = null, where = {}, chunkData = {}, chunkP = {}, parsed = {};
+  var manifest = null, manifestP = null, where = {}, counts = {}, chunkData = {}, chunkP = {}, parsed = {};
   var stats = { manifestFetches: 0, chunkFetches: 0, chunks: [] };
   var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', LUT = {}, PATH_ARGS = { M: 1, L: 1, Q: 2, C: 3, Z: 0 };
   for (var bi = 0; bi < 64; bi++) LUT[B64.charAt(bi)] = bi;
@@ -53,20 +53,22 @@
   var St = MX.Strokes = {
     stats: stats,
     STEPS: 4,                            // reveal steps per stroke in the animation
-    // the manifest ({chunks: [{file, chars, bytes}], missing}); null when the app ships no stroke data. Retried on the next call after a failure.
+    // the manifest ({chunks: [{file, chars, n (stroke count of each character, one base-36 digit), bytes}], missing}); null when the app ships no stroke data. Retried on the next call after a failure.
     loadManifest: function () {
       if (manifest) return Promise.resolve(manifest);
       if (manifestP) return manifestP;
       stats.manifestFetches++;
       manifestP = fetchJson(DIR + 'manifest.json').then(function (m) {
-        manifest = m; where = {};
-        (m.chunks || []).forEach(function (c, i) { Array.from(c.chars || '').forEach(function (ch) { where[ch] = i; }); });
+        manifest = m; where = {}; counts = {};
+        (m.chunks || []).forEach(function (c, i) { Array.from(c.chars || '').forEach(function (ch, j) { where[ch] = i; counts[ch] = parseInt((c.n || '').charAt(j), 36) || 0; }); });
         return m;
       }).catch(function (e) { manifestP = null; throw e; });
       return manifestP;
     },
     // after loadManifest: true / false whether the character has data (undefined before the manifest is known)
     has: function (ch) { return manifest ? where[ch] !== undefined : undefined; },
+    // strokes of a character from the manifest alone (no chunk): 0 = no data, undefined = manifest not loaded yet
+    count: function (ch) { return manifest ? counts[ch] || 0 : undefined; },
     chunkOf: function (ch) { return manifest && where[ch] !== undefined ? manifest.chunks[where[ch]].file : null; },
     loadChunk: function (i) {
       var f = manifest.chunks[i].file;
@@ -100,7 +102,7 @@
       return { ch: ch, n: r.strokes.length, d: r.strokes, paths: r.strokes.map(function (d) { return new Path2D(d); }), medians: r.medians, lens: lens };
     },
     decodePath: pathDecode, decodeMedian: medianDecode,
-    reset: function () { manifest = null; manifestP = null; where = {}; chunkData = {}; chunkP = {}; parsed = {}; stats.manifestFetches = 0; stats.chunkFetches = 0; stats.chunks = []; },
+    reset: function () { manifest = null; manifestP = null; where = {}; counts = {}; chunkData = {}; chunkP = {}; parsed = {}; stats.manifestFetches = 0; stats.chunkFetches = 0; stats.chunks = []; },
 
     // ---- geometry (display coordinates of a cell of `size` px)
     scaleOf: function (size) { var k = size * (1 - 2 * PAD) / BOX; return { k: k, ox: (size - BOX * k) / 2, oy: (size - BOX * k) / 2 }; },

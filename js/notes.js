@@ -124,7 +124,8 @@
     return { cols: cols, go: go, repage: repage };
   }
 
-  // ------------------------------------------------------------------ the reading page: #/notes/<textId>/<sectionId>?done=<copyId>
+  // ------------------------------------------------------------------ the reading page: #/notes/<textId>/<sectionId>?copy=<copyId> (shown in that copy's script)
+  // ?done=<copyId> was the completion page of older builds: it goes to 圓滿完成 (js/done.js)
   N.hide = function () {
     if (!cur) return;
     cur.listeners.forEach(function (l) { l[0].removeEventListener(l[1], l[2]); });
@@ -134,7 +135,8 @@
   N.show = async function (root, textId, sectionId, query) {
     N.hide();
     sectionId = sectionId || 'main';
-    var q = qs(query), copy = q.done || q.copy ? Model.copies[q.done || q.copy] : null, done = !!q.done && !!copy;
+    var q = qs(query), copy = q.copy ? Model.copies[q.copy] : null;
+    if (q.done) { MX.nav.replace(MX.Screens.hash('done', q.done)); return; }
     var script = scriptFor(textId, sectionId, copy);
     var entry = Lib.entry(textId);
     if (!entry) { location.hash = '#/'; return; }
@@ -142,11 +144,9 @@
     root.appendChild(el);
     var C = { el: el, listeners: [], page: 0, pages: 1, timer: null };
     cur = C;
-    function back() { if (history.length > 1) history.back(); else location.hash = MX.Screens.backFor(textId); }
+    function back() { MX.nav.back(MX.Screens.backFor(textId)); }
     var title = h('h1', { class: 'grow', text: MX.t('解說'), 'data-role': 'notes-title' });
-    el.appendChild(h('div', { class: 'topbar' }, [h('button', { text: done ? MX.t('返回書寫') : MX.t('返回'), class: 'backbtn', 'data-act': 'back', onclick: function () {
-      if (done && copy) location.hash = MX.Screens.hash('practice', copy.id); else back();
-    } }), title, MX.langToggle()]));
+    el.appendChild(h('div', { class: 'topbar' }, [h('button', { text: MX.t('返回'), class: 'backbtn', 'data-act': 'back', onclick: back }), title, MX.Device.isPhone() ? null : MX.langToggle()]));
     var pg = paged(el, C, 'notes'), cols = pg.cols, go = pg.go, repage = pg.repage;
 
     var nt = null, text = null, failure = '';
@@ -173,34 +173,10 @@
     }
     // 抄寫時並列白話: the switch of the band beside the writing page (js/bai.js); only for a text that has a 白話 file; remembered on this device (baiSide:v1)
     if (Lib.hasBai(textId)) cols.appendChild(MX.Bai.row());
-    if (done) {
-      var n = Model.doneCount(textId, Model.sid(copy));
-      cols.appendChild(h('div', { class: 'ndone', 'data-role': 'notes-done', text: MX.t('圓滿完成！這是第 {n} 遍，用時約 {time}。', { n: n, time: MX.fmtDuration(copy.activeMs) }) }));
-    }
     if (!nt) {
       cols.appendChild(h('p', { class: 'ntext', 'data-role': 'notes-empty', text: failure ? MX.t('無法載入解說：{msg}', { msg: failure }) : MX.t('這一章還沒有解說。') }));
     } else {
       buildBlocks(nt, script).forEach(function (b) { cols.appendChild(b); });
-    }
-    if (done) {
-      var secs = text ? text.sections.map(function (s) { return s.id; }) : [], at = secs.indexOf(Model.sid(copy)), nextSec = at >= 0 && at < secs.length - 1 ? secs[at + 1] : null;
-      var acts = h('div', { class: 'btnrow nacts', 'data-role': 'notes-actions' });
-      if (nextSec) acts.appendChild(h('button', { class: 'on', text: MX.t('下一章'), 'data-act': 'nextsec', onclick: function () {
-        var nc = Model.resumable(textId, nextSec);
-        location.hash = nc ? MX.Screens.hash('practice', nc.id) : MX.Screens.hash('setup', textId, nextSec);
-      } }));
-      acts.appendChild(h('button', { text: MX.t('匯出作品'), 'data-act': 'export', onclick: async function () {
-        var v = await Lib.getView(textId, Model.sid(copy));
-        Model.loadInk(copy); Model.upgradeKeys(copy, v);
-        MX.Export.openSheet(MX.Export.ctx(copy, v, MX.Layout.cellsFor(v, copy)));
-      } }));
-      acts.appendChild(h('button', { text: MX.t('新抄一遍'), 'data-act': 'newcopy', onclick: async function () {
-        var ok = await MX.confirm(MX.t('將目前這一遍存檔，重新開始新的一遍？'), MX.t('新抄一遍'), MX.t('新抄一遍'));
-        if (!ok) return;
-        Model.archive(copy);
-        location.replace(MX.Screens.hash('setup', textId, Model.sid(copy), 'new=1'));
-      } }));
-      cols.appendChild(acts);
     }
     if (nt && nt.disclaimer) cols.appendChild(h('p', nt.english ? { class: 'ndisc en', 'data-role': 'notes-disclaimer', text: nt.disclaimer } : { class: 'ndisc', 'data-zh': '', 'data-role': 'notes-disclaimer', text: pick(nt.disclaimer, script) }));
     C.script = script;
@@ -276,9 +252,10 @@
       body.appendChild(it); items.push(it);
     });
     // no scrolling: drop glossary entries from the end until everything fits, then the summary is shortened
-    var trimmed = false;
-    while (items.length && body.scrollHeight > body.clientHeight + 1) { body.removeChild(items.pop()); trimmed = true; }
-    if (trimmed) body.appendChild(h('div', { class: 'smore', text: '…' }));
+    if (items.length && body.scrollHeight > body.clientHeight + 1) {
+      body.appendChild(h('div', { class: 'smore', text: '…' }));       // in place before the measuring, so it is never the part cut off
+      while (items.length && body.scrollHeight > body.clientHeight + 1) body.removeChild(items.pop());
+    }
     body.setAttribute('data-glossary', String(items.length));
   };
 })();

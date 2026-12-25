@@ -105,7 +105,7 @@ final class Updater {
             DownloadManager dm = (DownloadManager) activity.getSystemService(android.content.Context.DOWNLOAD_SERVICE);
             if (dm == null) return "error:" + Lang.s(activity, "系統沒有下載服務", "系统没有下载服务", "The system has no download service");
             DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
-            r.setTitle(Lang.s(activity, "墨字帖更新", "墨字帖更新", "墨字帖 update"));
+            r.setTitle(Lang.s(activity, "墨字帖更新", "墨字帖更新", "Moxie update"));
             r.setDescription("moxie.apk");
             r.setMimeType("application/vnd.android.package-archive");
             r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);

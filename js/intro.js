@@ -52,7 +52,7 @@
       C.ctr = h('div', { class: 'ctr', 'data-role': 'intro-ctr', text: '1 / 1' });
       foot.appendChild(h('div', { class: 'pager npager', 'data-role': 'intro-pager' }, [C.prev, C.ctr, C.next]));
     }
-    foot.appendChild(h('button', { type: 'button', class: 'on big istart', 'data-act': 'intro-start', onclick: function () { I.close('start'); } }, MX.t('開始抄寫 · Start')));
+    foot.appendChild(h('button', { type: 'button', class: 'on big istart', 'data-act': 'intro-start', onclick: function () { I.close('start'); } }, MX.t('開始抄寫')));
     var dlg = h('div', { class: 'idlg', id: 'intro-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'intro-title', tabindex: '-1', 'data-mode': paged ? 'paged' : 'scroll' }, [head, paged ? C.view : body, foot]);
     var root = h('div', { class: 'intro-bg', id: 'intro', 'data-role': 'intro', 'data-eink': Model.settings.screenType === 'eink' ? '1' : '0', 'data-mode': paged ? 'paged' : 'scroll' }, [dlg]);
     C.root = root; C.dlg = dlg;
@@ -107,15 +107,18 @@
     if (cur) return false;
     cur = { auto: !!(opts && opts.auto), opener: document.activeElement, page: 0, pages: 1, paged: false };
     mount(0);
+    if (!cur.auto) MX.nav.sync();
     return true;
   };
   // how: 'start' | 'x' | 'esc' | 'back' | 'route'. Always remembers that the intro was seen (except when a route change took it away).
+  I.byUser = function () { return !!cur && !cur.auto; };
   I.close = function (how) {
     var C = cur;
     if (!C) return false;
     cur = null;
     unmount(C);
     setBackground(false);
+    if (!C.auto) setTimeout(MX.nav.sync, 0);
     if (how !== 'route') I.markSeen();
     document.documentElement.setAttribute('data-intro-closed', how || '');
     if (how !== 'route' && C.paged && MX.route) {

@@ -14,7 +14,7 @@
   // UI sentences ({slot}s are filled by MX.fmt: a sentence is never glued together from pieces, so a later 繁 / 简 / EN toggle can swap each whole sentence)
   var STR = {
     file: '墨字帖-備份', fileFull: '{base}-{date}', fileText: '{base}-{text}-{date}', fileCopy: '{base}-{text}-第{no}遍-{date}',
-    notBackup: '不是墨字帖的備份檔', notJson: '不是有效的備份檔（內容無法讀取）', newer: '這份備份來自較新的版本，請先更新墨字帖再匯入', noGzip: '此瀏覽器無法讀取壓縮的備份檔', tooBig: '檔案太大（超過 {mb} MB），無法匯入', tooBigInflated: '解壓縮後的內容太大（超過 {mb} MB），無法匯入',
+    notBackup: '不是墨字帖的備份檔', notJson: '不是有效的備份檔（內容無法讀取）', newer: '這份備份來自較新的版本，請先更新墨字帖再還原', noGzip: '此瀏覽器無法讀取壓縮的備份檔', tooBig: '檔案太大（超過 {mb} MB），無法還原', tooBigInflated: '解壓縮後的內容太大（超過 {mb} MB），無法還原',
     empty: '備份裡沒有可用的資料',
     // 資料 panel
     storageTitle: '儲存空間', storageUsed: '已用 {used}，上限約 {quota}（你的字跡與資料約 {mine}）', storageMine: '你的字跡與資料約 {mine}（此瀏覽器查不到總用量）',
@@ -22,14 +22,14 @@
     persistAsk: '申請長期保存', persistGot: '已允許長期保存', persistDenied: '瀏覽器沒有答應。常見原因：使用紀錄不夠，或需要先加到主畫面。',
     worksCount: '作品：{n} 份（已完成 {m} 份）',
     lastNever: '上次備份：還沒有備份過', lastToday: '上次備份：{date}（今天）', lastAgo: '上次備份：{date}（{d} 天前）',
-    separate: '網頁版和 APK 的資料各自獨立。要搬移，請在這裡備份，再到另一邊匯入。',
-    privacy: '資料只存在這台裝置，不會上傳。備份包含抄寫進度、字跡、收藏和自訂文本。',
-    exportFull: '匯出完整備份', importBtn: '匯入備份', worksBtn: '我的作品',
+    separate: '網頁版和 APK 的資料各自獨立。要搬移，請在這裡備份，再到另一邊還原。',
+    privacy: '資料只存在這台裝置，不會上傳。備份包含字跡、進度、收藏、自訂文本和設定，不包含誦經與念佛的遍數。',
+    exportFull: '備份全部', importBtn: '從備份還原', worksBtn: '我的作品',
     // nudge
     nudgeTitle: '建議備份',
     nudgeFinishedSince: '上次備份之後，你已完成 {n} 份作品，還沒備份。', nudgeFinishedNever: '你已完成 {n} 份作品，還沒備份過。',
     nudgeDaysSince: '已經 {d} 天沒有備份，這段時間的字跡只在這台裝置上。', nudgeDaysNever: '寫了 {d} 天，還沒備份過，字跡只在這台裝置上。',
-    nudgeNow: '立即備份', nudgeLater: '一週後再提醒',
+    nudgeNow: '去備份', nudgeLater: '一週後再提醒',
     // saving
     savedToast: '備份已儲存', saveFail: '備份失敗',
     // import
@@ -40,14 +40,14 @@
     merge: '合併（建議）', replace: '全部取代', cancel: '取消', withSettings: '同時套用備份裡的設定',
     mergeNote: '合併只會新增或更新，不會刪除這台裝置上的任何作品。',
     replaceOnlyFull: '部分備份只能合併。',
-    replaceTitle: '取代這台裝置的所有資料？', replaceBody: '這台裝置現有的 {n} 份作品、收藏和設定會被這份備份取代，無法復原。建議先匯出目前的資料。', replaceOk: '取代所有資料',
-    resultTitle: '匯入完成', resultMerge: '合併完成', resultReplace: '已取代為備份的內容（{n} 筆）',
+    replaceTitle: '取代這台裝置的所有資料？', replaceBody: '這台裝置現有的 {n} 份作品、收藏和設定會被這份備份取代，無法復原。建議先備份目前的資料。', replaceOk: '取代所有資料',
+    resultTitle: '還原完成', resultMerge: '合併完成', resultReplace: '已取代為備份的內容（{n} 筆）',
     resAdded: '新增 {n} 份作品', resUpdated: '更新 {n} 份作品', resBoth: '{n} 份兩邊都保留', resSame: '{n} 份已有相同或較新的', resOther: '另外新增：已抄紀錄 {d} 筆、收藏 {f} 個、自訂文本 {c} 篇',
     resSkipped: '略過 {n} 筆無效資料', resSettings: '已套用備份裡的設定', resArchived: '其中 {n} 份因為這裡已有進行中的同一章，存成已存檔',
-    failTitle: '匯入沒有完成', resFailed: '匯入中途出錯，可能只完成了一部分（{why}）。已盡量還原；如果資料看起來不完整，請再匯入一次。', resFailedReplace: '匯入出錯，已還原為匯入前的資料（{why}）。',
-    resWriteErr: '有 {n} 筆資料沒能寫入（儲存空間不足？）。請先匯出目前的資料，再清出空間後重試。',
+    failTitle: '還原沒有完成', resFailed: '還原中途出錯，可能只完成了一部分（{why}）。已盡量退回；如果資料看起來不完整，請再還原一次。', resFailedReplace: '還原出錯，已退回原來的資料（{why}）。',
+    resWriteErr: '有 {n} 筆資料沒能寫入（儲存空間不足？）。請先備份目前的資料，再清出空間後重試。',
     noReplaceEmpty: '這份備份裡沒有任何作品，不能用來取代這台裝置的資料（會把你的作品清空）。',
-    badTitle: '略過的資料', done: '完成', viewWorks: '查看我的作品', importFail: '匯入失敗：{why}'
+    badTitle: '略過的資料', done: '完成', viewWorks: '查看我的作品', importFail: '還原失敗：{why}'
   };
   MX.I18n.live(STR, ['file', 'fileFull', 'fileText', 'fileCopy']);       // read through MX.t each time; the file names stay Chinese in every language
 
@@ -88,6 +88,11 @@
     return MX.t('不認識的資料');
   }
 
+  // the screen type, layout mode and edge margins fit the device they were set on: a restore never takes them from a file (that device may be another one)
+  var SCREEN_KEYS = ['screenType', 'layoutMode', 'edgeBottom', 'edgeSide'];
+  function ownScreen(st) {
+    SCREEN_KEYS.forEach(function (k) { if (Model.settings && Model.settings[k] !== undefined) st[k] = Model.settings[k]; else delete st[k]; });
+  }
   var B = MX.Backup = {
     STR: STR, VERSION: VERSION, EXT: EXT, check: check, limits: LIMIT,
     now: function () { return Date.now(); },       // the tests move this clock (nudge rules)
@@ -302,25 +307,95 @@
       });
       return out;
     },
+    // the settings a file's copies were shown with (for what copies of an older build lack, Model.backfill): the file's own, else this device's
+    fileSettings: function (V) {
+      if (!isObj(V.settings)) return { st: Object.assign({}, Model.settings), x: undefined };
+      var was = Model.beforeUpgrade(V.settings), raw = Object.assign({}, was.st);       // (a file of a device whose upgrade could not be stored holds what its copies were shown with)
+      if (!(V.schema >= 5)) { var pk = raw.picked || {}; if (!pk.brush) delete raw.brush; if (!pk.inkWidth) delete raw.inkWidth; }       // as migration 4 -> 5 reads them
+      return { st: Object.assign({}, Model.DEF_SETTINGS, raw), x: was.x };
+    },
+    // the inked cells of copy `id` in an entries object
+    inked: function (entries, id) {
+      var pre = 'ink:' + id + ':';
+      return B.inkKeys(entries, id).filter(function (k) { return entries[k] && entries[k].length; }).map(function (k) { return k.slice(pre.length); });
+    },
     // Merge: adds and updates, never deletes (see plan). A file copy that is added as a second copy of a section that already has an active copy here is stored archived (one
     // active copy per section). Every write is journaled: if something throws half way the writes are undone. opts.settings = also take the settings of the file. -> the report
     merge: function (rep, opts) {
       opts = opts || {};
-      var plan = B.plan(rep), V = rep.valid, journal = [], remap = {}, touched = [], active = {};
+      var plan = B.plan(rep), V = rep.valid, journal = [], remap = {}, touched = [], active = {}, fs = B.fileSettings(V);
+      var here = B.localEntries(), frozen = MX.Closing.sigFrozen;
+      function both(id) { var o = {}; B.inked(here, id).concat(B.inked(V, id)).forEach(function (k) { o[k] = 1; }); return Object.keys(o); }       // inked cells after the merge
+      function sigPen(fc) {       // this device's copy gained cells of the file: it needs the signature / pen they are shown with
+        var k = 'copy:' + fc.id, meta = Object.assign({}, Store.get(k)), cells = both(fc.id);
+        var theirs = fc.sig && frozen(fc.sig) && (meta.completedAt || meta.status === 'archived' || Model.signInk({ keyv: meta.keyv, signStr: meta.signStr, total: meta.total, cfg: meta.cfg, ink: cells.reduce(function (a, c) { a[c] = [1]; return a; }, {}) }).sig);
+        var was = JSON.stringify([meta.sig, meta.pen]);
+        if (!frozen(meta.sig) && theirs) meta.sig = fc.sig; else if (!meta.sig && fc.sig) meta.sig = fc.sig;
+        if (!meta.pen && fc.pen) meta.pen = fc.pen;
+        Model.backfill(meta, fs.st, cells, fs.x);
+        if (JSON.stringify([meta.sig, meta.pen]) !== was) put(k, meta);
+      }
       var rpt = { mode: 'merge', added: 0, updated: 0, both: 0, archived: 0, same: 0, done: 0, favs: 0, custom: 0, textcfg: 0, settings: false, bad: rep.bad };
       function put(k, v) { journal.push([k, Store.get(k)]); Store.set(k, v); }
+      function del(k) { journal.push([k, Store.get(k)]); Store.del(k); }
       function undo() {
         for (var i = journal.length - 1; i >= 0; i--) { if (journal[i][1] === undefined) Store.del(journal[i][0]); else Store.set(journal[i][0], journal[i][1]); }
         journal = [];
       }
       Object.keys(Model.copies).forEach(function (id) { var c = Model.copies[id]; if (c.status === 'active') active[c.textId + '|' + Model.sid(c)] = 1; });
-      function cells(fc, targetId, only) {       // write the file's cells (only: just these) as ink of targetId
+      function cells(fc, targetId, only, skip) {       // write the file's cells (only: just these; skip: not these) as ink of targetId
         var pre = 'ink:' + fc.id + ':';
-        B.inkKeys(V, fc.id).forEach(function (k) { var cell = k.slice(pre.length); if (!only || only.indexOf(cell) >= 0) put('ink:' + targetId + ':' + cell, V[k]); });
+        B.inkKeys(V, fc.id).forEach(function (k) { var cell = k.slice(pre.length); if ((!only || only.indexOf(cell) >= 0) && (!skip || skip.indexOf(cell) < 0)) put('ink:' + targetId + ':' + cell, V[k]); });
+      }
+      // The 落款 (sig) and 迴向給 (ded) cells read as the copy's own sig / ded, so a merge never puts one side's ink under the other side's. For each of the two:
+      //   ink on one side only: the copy takes that side's ink, its sig (ded), its pen, and has 落款 on;
+      //   ink on both under the same sig (ded): merged like any other cells;
+      //   ink on both under different ones: the NEWER side's ink and sig together (same time: this device's). None of the other side's signature cells are mixed in: that side is kept
+      //   whole as an archived work of its own (named after what it holds: importing the file again adds nothing), so nothing either person wrote is lost.
+      function signSides(fc, fileWins) {
+        var L = Store.get('copy:' + fc.id), F = Object.assign({}, fc), lk = B.inked(here, fc.id), fk = B.inked(V, fc.id), take = [], skip = [], drop = [], loser = null;
+        Model.backfill(F, fs.st, fk, fs.x);
+        ['ded', 'sig'].forEach(function (g) {       // sig last: its pen is the one kept
+          var mine = lk.filter(function (k) { return Model.signGroup(k) === g; }), theirs = fk.filter(function (k) { return Model.signGroup(k) === g; }), both = mine.length && theirs.length, win;
+          if (!mine.length && !theirs.length) return;
+          if (both) {
+            if (Model.sameSign(g, L[g], F[g])) return;
+            win = fileWins ? F : L;
+            loser = fileWins ? L : F;
+            if (fileWins) drop = drop.concat(mine.filter(function (k) { return theirs.indexOf(k) < 0; })); else skip = skip.concat(theirs);
+          } else win = theirs.length ? F : L;
+          take.push({ g: g, from: win });
+        });
+        return {
+          skip: skip, drop: drop,
+          keep: function () {       // before anything is written: the losing side as it is
+            if (!loser) return;
+            var src = loser === L ? here : V, keys = B.inkKeys(src, fc.id), pre = 'ink:' + fc.id + ':';
+            var id = fc.id + '.' + MX.hash53(JSON.stringify([loser.sig, loser.ded, keys.filter(function (k) { return Model.signGroup(k.slice(pre.length)); }).map(function (k) { return src[k]; })]));
+            if (Store.get('copy:' + id) !== undefined) return;
+            var meta = Object.assign({}, loser, { id: id, status: 'archived' });
+            meta.archivedAt = meta.archivedAt || B.now();
+            put('copy:' + id, meta);
+            keys.forEach(function (k) { put('ink:' + id + ':' + k.slice(pre.length), src[k]); });
+            rpt.both++;
+          },
+          apply: function (meta) {       // -> meta, with the signature of the side whose signature ink it holds
+            take.forEach(function (t) {
+              var w = t.from;
+              if (w[t.g] !== undefined) meta[t.g] = w[t.g];
+              if (w.pen) meta.pen = w.pen;
+              if (t.g === 'ded' && w.dedOwn !== undefined) meta.dedOwn = w.dedOwn;
+              if (!w.cfg || w.cfg.sign !== false) meta.cfg = Object.assign({}, meta.cfg, { sign: true });
+              if (w.nSign !== undefined) { meta.nSign = w.nSign; meta.nDed = w.nDed; meta.total = (meta.bodyN || 0) + (meta.nTitle || 0) + w.nSign + (w.nDed || 0); }
+            });
+            return meta;
+          }
+        };
       }
       function fresh(fc, newId) {          // a copy of the file stored as a new one
         var meta = B.markFp(Object.assign({}, fc), rep), key = meta.textId + '|' + Model.sid(meta);
         if (newId) meta.id = newId;
+        Model.backfill(meta, fs.st, B.inked(V, fc.id), fs.x);       // shown as it was where it was written (before it may be stored archived here)
         if (meta.status === 'active') {
           if (active[key]) { meta.status = 'archived'; meta.archivedAt = meta.archivedAt || B.now(); rpt.archived++; } else active[key] = 1;
         }
@@ -333,16 +408,31 @@
         plan.update.forEach(function (fc) {
           var lc = Model.copies[fc.id], meta = Object.assign({}, fc), info = plan.info[fc.id];
           if (!meta.fp && lc.fp) { meta.fp = lc.fp; meta.libv = lc.libv; if (lc.fpAck) meta.fpAck = lc.fpAck; } else B.markFp(meta, rep);       // the file says nothing about the text: keep what this device knows
+          // the file's signature / pen, else this device's copy's; a copy of an older build on both sides is filled like a new one
+          if (lc.sig && (!meta.sig || (!frozen(meta.sig) && frozen(lc.sig)))) meta.sig = lc.sig;
+          if (!meta.pen && lc.pen) meta.pen = lc.pen;
+          var sides = signSides(fc, true);
+          sides.keep();
+          Model.backfill(meta, fs.st, both(fc.id), fs.x);
+          sides.apply(meta);
           if (info.localOnly) meta.updatedAt = Math.max(Model.stamp(fc), Model.stamp(lc)) + 1;       // this device's own cells are in it now: newer than the file, so a second import of the same file changes nothing
           put('copy:' + fc.id, meta);
-          cells(fc, fc.id);
+          sides.drop.forEach(function (k) { del('ink:' + fc.id + ':' + k); });
+          cells(fc, fc.id, null, sides.skip);
           touched.push(fc.id); rpt.updated++;
         });
-        plan.union.forEach(function (fc) { cells(fc, fc.id, plan.info[fc.id].missing); touched.push(fc.id); rpt.updated++; });
-        plan.older.forEach(function (fc) {
-          var m = plan.info[fc.id].missing;
-          if (m.length) { cells(fc, fc.id, m); touched.push(fc.id); rpt.updated++; } else rpt.same++;
-        });
+        function add(fc) {       // the file's cells this device lacks, into the copy here
+          var sides = signSides(fc, false), m = plan.info[fc.id].missing.filter(function (k) { return sides.skip.indexOf(k) < 0; });
+          sides.keep();
+          if (!m.length) { rpt.same++; return; }
+          cells(fc, fc.id, m);
+          sigPen(fc);
+          var k = 'copy:' + fc.id, was = Store.get(k), meta = sides.apply(Object.assign({}, was));
+          if (JSON.stringify(meta) !== JSON.stringify(was)) put(k, meta);
+          touched.push(fc.id); rpt.updated++;
+        }
+        plan.union.forEach(add);
+        plan.older.forEach(function (fc) { if (plan.info[fc.id].missing.length) add(fc); else rpt.same++; });
         rpt.same += plan.same.length;
         Object.keys(V).forEach(function (k) {
           var v = V[k], m;
@@ -358,6 +448,16 @@
           var st = Object.assign({}, Store.get('settings') || {}, V.settings);
           if (Model.settings && Model.settings.inputMode) st.inputMode = Model.settings.inputMode;       // this device's own choice
           if (Model.settings && Model.settings.uiLang) st.uiLang = Model.settings.uiLang;
+          ownScreen(st);
+          var own = (Store.get('settings') || {}).upgrading;       // this device's own record of an upgrade not yet stored stays; the file's is about its own copies
+          delete st.upgrading;
+          if (own) st.upgrading = own;
+          if (!(V.schema >= 9)) {       // an older file: its export date / 敬語 / 迴向偈 are in the copies now (backfill), and its script was a choice
+            st.picked = Object.assign({}, st.picked, { libScript: true });
+            var x = Model.expOverrides(V.settings.exp);
+            if (x) Model.expDefaults(st, x);
+            if (isObj(st.exp)) { st.exp = Object.assign({}, st.exp); delete st.exp.dateStyle; delete st.exp.suffix; delete st.exp.hui; }
+          }
           put('settings', st);
           rpt.settings = true;
         }
@@ -384,8 +484,14 @@
       var here = B.workCount();
       if (!Object.keys(rep.valid).length || (rep.counts.copies === 0 && here > 0)) throw new Error(STR.noReplaceEmpty);
       var keep = Model.settings && Model.settings.inputMode, keepLang = Model.settings && Model.settings.uiLang, old = Store.exportAll(), valid = Object.assign({}, rep.valid);
-      if (isObj(valid.settings)) { valid.settings = Object.assign({}, valid.settings); delete valid.settings.uiLang; }
-      Object.keys(valid).forEach(function (k) { if (KEY.copy.test(k)) valid[k] = B.markFp(Object.assign({}, valid[k]), rep); });
+      if (isObj(valid.settings)) { valid.settings = Object.assign({}, valid.settings); delete valid.settings.uiLang; ownScreen(valid.settings); }
+      // copies without sig / pen: an older file with its own settings is migrated after the import (Model.migrate); else they are filled here, from the file's settings or this device's
+      var fill = !isObj(valid.settings) || valid.schema >= 9 ? B.fileSettings(valid) : null;
+      Object.keys(valid).forEach(function (k) {
+        if (!KEY.copy.test(k)) return;
+        valid[k] = B.markFp(Object.assign({}, valid[k]), rep);
+        if (fill) Model.backfill(valid[k], fill.st, B.inked(valid, valid[k].id), fill.x);
+      });
       try {
         Store.importAll(valid);
         B.reload();
@@ -452,10 +558,7 @@
         h('div', { class: 't', text: STR.nudgeTitle }),
         h('div', { class: 'm', 'data-role': 'nudge-msg', text: msg }),
         h('div', { class: 'btnrow' }, [
-          h('button', { class: 'on', text: STR.nudgeNow, 'data-act': 'nudge-backup', onclick: async function (ev) {
-            var b = ev.currentTarget; b.disabled = true;
-            try { var r = await B.save(null); if (r.ok && card.parentNode) card.parentNode.removeChild(card); else b.disabled = false; } catch (e) { MX.err(e); MX.toast(STR.saveFail); b.disabled = false; }
-          } }),
+          h('button', { class: 'on', text: STR.nudgeNow, 'data-act': 'nudge-backup', onclick: function () { MX.nav.go('#/settings/data'); } }),
           h('button', { text: STR.nudgeLater, 'data-act': 'nudge-snooze', onclick: function () { B.snooze(); if (card.parentNode) card.parentNode.removeChild(card); } })
         ])
       ]);
@@ -502,6 +605,7 @@
       lines.push(h('div', { class: 'note', text: STR.mergeNote }));
       if (rep.kind === 'full' && c.settings) {
         chk = h('input', { type: 'checkbox', 'data-role': 'imp-with-settings', id: 'imp-set' });
+        chk.checked = here === 0;       // nothing written on this device: the file's settings are what its writings were made with
         lines.push(h('label', { class: 'chk', for: 'imp-set' }, [chk, ' ' + STR.withSettings]));
       }
       if (rep.kind === 'partial') lines.push(h('div', { class: 'note', text: STR.replaceOnlyFull }));
@@ -554,7 +658,7 @@
       var body = B.resultLines(r).map(function (t) { return h('div', { class: 'note', 'data-role': 'imp-result-line', text: t }); });
       if (r.bad && r.bad.length) body.push(B.badList(r.bad));
       var m = MX.modal({ title: r.failed ? STR.failTitle : (r.mode === 'replace' ? STR.resultTitle : STR.resultMerge), body: body, buttons: [
-        { label: STR.viewWorks, act: 'to-works', onClick: function () { location.hash = '#/works'; } },
+        { label: STR.viewWorks, act: 'to-works', onClick: function () { MX.nav.go('#/works'); } },
         { label: STR.done, act: 'ok', primary: true }
       ], onClose: function () { if (done) done(r); } });
       m.el.setAttribute('data-role', 'import-result');
@@ -584,10 +688,6 @@
         MX.toast(ok ? STR.persistGot : STR.persistDenied, ok ? 2600 : 5000);
         paint();
       } });
-      box.appendChild(h('h3', { class: 'subh', text: STR.storageTitle }));
-      [lines.usage, lines.persist, lines.works, lines.last].forEach(function (n) { box.appendChild(n); });
-      box.appendChild(h('div', { class: 'btnrow' }, [persistBtn]));
-      box.appendChild(h('div', { class: 'note', 'data-role': 'storage-separate', text: STR.separate }));
       async function paint() {
         var ws = Model.works(), fin = ws.filter(function (c) { return c.completedAt; }).length;
         lines.works.textContent = MX.fmt(STR.worksCount, { n: ws.length, m: fin });
@@ -608,13 +708,19 @@
         B.openFile(f, function () { paint(); });
         file.value = '';
       } });
-      box.appendChild(h('div', { class: 'btnrow' }, [
+      // what protects the writing comes first (備份, 還原, when it was last done); how the browser stores it follows
+      box.appendChild(h('div', { class: 'btnrow databtns' }, [
         h('button', { class: 'on', text: STR.exportFull, 'data-act': 'export-json', onclick: function () { B.save(null).then(function () { paint(); }).catch(function (e) { MX.err(e); MX.toast(STR.saveFail); }); } }),
         h('button', { text: STR.importBtn, 'data-act': 'import-json', onclick: function () { file.click(); } }),
-        h('button', { text: STR.worksBtn, 'data-act': 'works', onclick: function () { location.hash = '#/works'; } }),
+        h('button', { text: STR.worksBtn, 'data-act': 'works', onclick: function () { MX.nav.go('#/works'); } }),
         file
       ]));
+      box.appendChild(lines.last);
       box.appendChild(h('div', { class: 'note', 'data-role': 'data-note', text: STR.privacy }));
+      box.appendChild(h('h3', { class: 'subh', text: STR.storageTitle }));
+      [lines.works, lines.usage].forEach(function (n) { box.appendChild(n); });
+      box.appendChild(h('div', { class: 'persistrow' }, [lines.persist, persistBtn]));
+      box.appendChild(h('div', { class: 'note', 'data-role': 'storage-separate', text: STR.separate }));
       nodes.push(box);
       return nodes;
     }

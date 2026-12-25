@@ -77,32 +77,32 @@ Works offline after the first visit. When a new version is out, an "update avail
 
 - No App Store app, so use the web version in **Safari**.
 - **Add to Home Screen** (Share button → 加入主畫面) and open it from the icon. Safari can wipe a plain tab's site data, ink included, after about 7 days without a visit. A Home Screen web app is exempt. The app reminds you once.
-- Still back up now and then: 設定 → 資料 → 匯出完整備份.
-- iPad + Apple Pencil gets the tablet layout with pressure and tilt. Set 螢幕類型 to 一般螢幕 (light-grey solid grid) under 設定 → 顯示.
+- Still back up now and then: 我的作品 → 備份全部.
+- iPad + Apple Pencil gets the tablet layout with pressure and tilt. 螢幕類型 starts as 一般螢幕 (light-grey solid grid) there; it is under 設定 → 進階選項.
 
 ### Phones
 
-When the screen's short side is under 520 px, the app switches to a one-character-at-a-time layout (or force it via 設定 → 顯示 → 版面 → 手機): big cell, a strip showing the 3 characters before and after, section title and progress, and buttons for 上一字, 下一字, 撤銷, 清除, 筆順 and 解說. Write with a finger or stylus; finger stroke width follows speed (slower = thicker). When you finish a character, it moves on after a short pause.
+When the screen's short side is under 520 px, the app switches to a one-character-at-a-time layout (or force it via 設定 → 進階選項 → 版面 → 手機): big cell, a strip showing the 3 characters before and after, section title and progress, buttons for 上一字, 下一字, 撤銷 and 筆順, and 更多 for everything else (清除此字, 解說, 儲存／分享 and this copy's options). Write with a finger or stylus; finger stroke width follows speed (slower = thicker). When you finish a character, it moves on after a short pause.
 
-Ink is stored exactly as on the tablet layout, so you can start on a tablet and continue on a phone (move data with 設定 → 資料 → 匯出完整備份 / 匯入備份).
+Ink is stored exactly as on the tablet layout, so you can start on a tablet and continue on a phone (move data with 設定 → 資料 → 備份全部 / 從備份還原).
 
 ### Data stays separate
 
-The web app and the APK keep separate storage (設定 → 資料 says so too). To move between them, make a backup in one (設定 → 資料 → 匯出完整備份) and import it in the other (匯入備份 → 合併).
+The web app and the APK keep separate storage (設定 → 資料 says so too). To move between them, make a backup in one (設定 → 資料 → 備份全部) and restore it in the other (從備份還原 → 合併).
 
 ---
 
 ## Features
 
 ### Interface language
-- **繁 | 简 | EN** in the top bar of every screen (and 設定 → 顯示 → 介面語言) switches the language of the *controls*: traditional Chinese (default), simplified Chinese, or English. A new device picks it from the browser language. The texts, the characters you trace and the 落款 stay Chinese, and so do the file names of exports and backups. In English, the library shows **both languages**: every category, title, author, dynasty, description and chapter name has the English under the Chinese (search finds either), and the 解說 notes are shown in English (key lines and terms keep their Chinese, with an English rendering) with an English | 中文 switch; the writing sheet itself, exports and prints stay Chinese. This is separate from the traditional / simplified choice for the text you write (字體).
+- **繁 | 简 | EN** in the top bar (on a phone: on the home screen and 設定; also 設定 → 語言) switches the language of the *controls*: traditional Chinese (default), simplified Chinese, or English. A new device picks it from the browser language. The texts, the characters you trace and the 落款 stay Chinese, and so do the file names of exports and backups. In English, the library shows **both languages**: every category, title, author, dynasty, description and chapter name has the English under the Chinese (search finds either), and the 解說 notes are shown in English (key lines and terms keep their Chinese, with an English rendering) with an English | 中文 switch; the writing sheet itself, exports and prints stay Chinese. This is separate from the traditional / simplified choice for the text you write (繁簡).
 
 ### Templates and fonts
 - **Modes:** 描 (trace the grey template, default), 臨 (copy from a small reference), 默 (write from memory, with a hint button).
-- **Template fonts** (設定 → 字體): 楷書 AR PL UKai (default; covers the whole library plus GB2312 / Big5, so custom texts work too), 正楷 TW-Kai, 行楷 Ma Shan Zheng, 硬筆 LXGW WenKai. A character missing from one font falls back to the next, per character.
-- **Sizes:** five glyph sizes (0.60 / 0.70 / 0.75 / 0.80 / 0.90 of cell width) and six cell sizes.
-- **Grids:** 米字格 or 田字格, with the outer frame and inner lines toggled separately. Tracing style: grey, halftone or outline.
-- **E-ink mode** draws guides as black dots by default, because fast refresh modes (極速 / 快刷) drop light greys. 筆測 → 對比測試 shows what your refresh mode actually displays.
+- **Template fonts** (字型, on 調整選項 and under 設定 → 字帖): 楷書 AR PL UKai (default; covers the whole library plus GB2312 / Big5, so custom texts work too), 正楷 TW-Kai, 行楷 Ma Shan Zheng, 硬筆 LXGW WenKai. A character missing from one font falls back to the next, per character.
+- **Sizes:** six cell sizes.
+- **Grids:** 米字格, 田字格 or none, with the outer frame toggled separately. Tracing style: grey, halftone or outline.
+- **E-ink mode** draws guides as black dots by default, because fast refresh modes (極速 / 快刷) drop light greys. 設定 → 進階選項 → 筆測與調校 → 對比測試 shows what your refresh mode actually displays.
 
 ### Brush engine
 - **Brushes:** 毛筆 (default, fine), 經典, 秀麗筆, 硬筆, 鋼筆, custom.
@@ -113,14 +113,14 @@ The web app and the APK keep separate storage (設定 → 資料 says so too). T
 ### Layout
 - 直書 (right to left) or 橫書. Optional title page, 迴向偈, date and name line (落款). Punctuation sits small in the cell corner.
 - Title, date and signature are traceable too, and your name can become a **seal** (印章).
-- Per-page undo, pen-end eraser (if your pen has one), clear page, **refresh** (a full-screen flash to clear ghosting) and **auto page turn** (1 / 2 / 3 s after a page fills, default 2).
+- Undo, pen-end eraser (if your pen has one), clear page (you can restore it afterwards), **refresh** (a full-screen flash to clear ghosting) and **auto page turn** (1 to 3 s after the last character of the page has all its strokes, default 2). A copy is finished only when you press 完成; a 圓滿完成 screen then offers the next chapter, saving an image and a dedication.
 - **Edge margins** avoid the screen edges where pens lose signal (default 3.5 % bottom, 1 % sides and top).
 
 ### Bookshelf
-Home is a bookshelf: **continue writing** (jumps to your first empty cell), **favourites** (☆ / ★, whole texts or single sections) and the **library** (categories, sort, search). Each section tracks progress and completion count. Starting a section you have already finished begins a **new writing** (再抄一遍) and keeps the finished one; **新抄一遍** archives the current one the same way. **My works 我的作品** lists every writing (in progress, finished, archived), newest first, with a small preview, a filter by status and text, and 繼續 / 檢視 / 匯出 / 備份 / 刪除. **Custom** takes your own pasted text, kept on your device and included in backups.
+Home is a bookshelf: **continue writing** (jumps to your first empty cell), **favourites** (☆ / ★, whole texts or single sections) and the **library** (categories and search). 開始 takes you straight to writing; tap a title for its page, with the options (調整選項), 誦讀, 解說 and printing. Each section tracks progress and completion count. Starting a section you have already finished begins a **new writing** (再抄一遍) and keeps the finished one; 再抄一遍 on an unfinished copy asks first, then puts it away the same way. **My works 我的作品** lists every writing (in progress, finished, archived), newest first, with a small preview, a filter by status and text, 備份全部 at the top, and on each row 繼續 or 儲存／分享, 檢視 and 更多 (回去修改, 備份這份, 刪除). **Custom** takes your own pasted text (the title is optional, and is not written unless you switch 標題 on), kept on your device and included in backups.
 
 ### Section notes 解說
-82 of the 85 texts have per-section notes: summary, plain-language translation, key lines, glossary, background. They show after you finish a section (can be turned off). **Side-by-side mode** keeps the summary and glossary next to (landscape) or below (portrait) the writing area. The notes are AI-assisted, for study only.
+82 of the 85 texts have per-section notes: summary, plain-language translation, key lines, glossary, background. The 圓滿完成 screen offers them when you finish a section. **旁邊顯示** puts the plain-language text, or the summary and glossary, beside the writing area. The notes are AI-assisted, for study only.
 
 ### Chanting 誦經 · 念佛
 For reading aloud, no writing: the black 誦經 button on the home screen, or 誦讀 on a sutra's page. Tap a sutra and go.
@@ -128,11 +128,11 @@ For reading aloud, no writing: the black 誦經 button on the home screen, or �
 - **Easy to flip:** tap, swipe, volume keys or big buttons; the footer shows the first phrase of the next page, so your voice can go on while the screen turns. Optional automatic page turning at your own pace.
 - **Readings:** 粵拼 or 拼音 beside the difficult characters (般若, 南無 …), all of them, or none. They were compiled with AI help and compared with published texts where we found any; the Cantonese of the two mantras has no such source. Please report mistakes.
 - **Rounds** (1 to 108, or unlimited), optional opening and closing verses (開經偈, 回向偈 …), your place and your tally per sutra.
-- **Dedicate it to someone (迴向給):** optional. With a name, the last page is the 迴向偈 and 「迴向○○○，往生淨土」, and the 念佛 counter shows it too. The same line goes into the 落款 of sutras you copy.
+- **Dedicate it to someone (迴向給):** optional. With a name, the last page is the 迴向偈 and 「迴向○○○，往生淨土」, and the 念佛 counter shows it too. Chanting keeps its own name: it starts as the one in 設定, and changing it here does not change what your sutra copies are signed with.
 - **念佛 counter:** a Buddha's or bodhisattva's name in very large type; tap anywhere to count, 108 to a round.
 
 ### Stroke order 筆順
-Double-tap a cell with a finger (設定 → 雙擊看筆順; pen mode only, with palm rejection), or press the 筆順 button. A popup shows a coarse, e-ink-friendly 4-step animation with stroke numbers and direction arrows; replay, step and speed controls included. Data comes from hanzi-writer-data and follows the **mainland standard**, so some Traditional characters may differ from the Taiwan standard. A few rare characters (mostly 詩經 and 楚辭 variants) have no data and show 「找不到筆順資料」.
+Double-tap a cell with a finger (tablet, pen mode only, with palm rejection; 設定 → 進階選項 → 雙擊看筆順), or press the 筆順 button. A popup shows a coarse, e-ink-friendly 4-step animation with stroke numbers and direction arrows; replay, step and speed controls included. Data comes from hanzi-writer-data and follows the **mainland standard**, so some Traditional characters may differ from the Taiwan standard. A few rare characters (mostly 詩經 and 楚辭 variants) have no data and show 「找不到筆順資料」.
 
 ### Export
 Export re-flows the whole text into a finished piece instead of stitching screen pages together.
@@ -142,16 +142,16 @@ Export re-flows the whole text into a finished piece instead of stitching screen
 
 ### Also
 - **Offline:** the APK, and the web version after its first load.
-- **Backup:** 設定 → 資料 shows the space used, whether the browser promised to keep your data (申請長期保存) and the date of the last backup, and saves a full backup as one compressed `墨字帖-備份-YYYYMMDD.moxie` file (copies, ink, favourites, custom texts, settings; plain `.json` where the browser cannot compress). A single text or a single writing can be backed up from 我的作品 or the text page. Importing first shows what is in the file, then **merges** (adds and updates, never deletes; a writing that differs on both sides is kept twice) or replaces everything on that device. Older plain `.json` backups still import. A small card on the home screen suggests a backup after 3 finished writings or 14 days.
+- **Backup:** 設定 → 資料 shows the space used, whether the browser promised to keep your data (申請長期保存) and the date of the last backup, and saves a full backup as one compressed `墨字帖-備份-YYYYMMDD.moxie` file (copies, ink, favourites, custom texts, settings; plain `.json` where the browser cannot compress). A single writing, or all writings of one text, can be backed up from 我的作品. Restoring first shows what is in the file, then **merges** (adds and updates, never deletes; a writing that differs on both sides is kept twice) or replaces everything on that device. Older plain `.json` backups still import. A small card on the home screen suggests a backup after 3 finished writings or 14 days.
 - **Corrected texts:** every writing remembers a fingerprint of the text it was written against; if the library text is later corrected, opening the writing says so (your strokes are never moved or deleted).
 - Settings auto-save.
-- Every text has Traditional and Simplified forms you can switch between. The UI itself is in Traditional Chinese.
+- Every text has Traditional and Simplified forms you can switch between. The controls are in 繁, 简 or English (see Interface language).
 
 ---
 
 ## Library
 
-**85 texts, 14 categories, 751 sections, 109,349 characters** (`library/index.json`, version 3). All public domain, split by section, with progress tracked per section. The 心經 is in there, of course.
+**85 texts, 14 categories, 751 sections, 109,349 characters** (`library/index.json`, version 4). All public domain, split by section, with progress tracked per section. The 心經 is in there, of course.
 
 | Category | Texts | Chars | Examples |
 |---|---:|---:|---|
@@ -220,7 +220,7 @@ This repo is generated from a private source repository, so accepted PRs are mer
 - One anonymous **visit count** per app start via [GoatCounter](https://www.goatcounter.com/) (no cookies, nothing personal), just so I know whether it's worth putting effort into keeping this maintained. Skipped with Do Not Track.
 - The network is used only to: (1) load the web app and fonts, plus the visit count above; (2) check for APK updates (GitHub Releases API, at most once a day or on demand); (3) check for library updates (reads `library/index.json` and shows 「字帖庫有更新」; you choose whether to download).
 - A name you enter under **迴向給** stays on your device too. It is part of images and backup files you export yourself, and nothing else.
-- Backups are your job: 設定 → 資料 → 匯出完整備份.
+- Backups are your job: 我的作品 → 備份全部.
 
 ---
 
@@ -230,20 +230,20 @@ This repo is generated from a private source repository, so accepted PRs are mer
 - 10.3" Kaleido 3, EMR pen; WebView Chrome 113, Android 14. Pen reports pressure 0.094 to 1 and tilt about ±38°; no eraser button.
 - Fast refresh modes (極速 / 快刷) binarise light greys, so keep the default **e-ink** screen type (black dotted grid).
 - Ghosting: press **refresh** in the toolbar.
-- The bottom ~1/10 cell of the screen sometimes loses the pen. **Edge margins** (default 3.5 % bottom) work around it; tune in 設定, or measure your device with 筆測 → 邊緣測試.
+- The bottom ~1/10 cell of the screen sometimes loses the pen. **Edge margins** (default 3.5 % bottom) work around it; tune in 設定 → 進階選項 → 邊緣留白, or measure your device with 筆測 → 邊緣測試.
 - Run **筆測 → 校準** on first use.
 
 ### FAQ
 
-**"App not installed" during install?** An APK signed with a different key (a test build, say) is already there. Uninstall it first, but uninstalling erases its data, so export a backup before.
+**"App not installed" during install?** An APK signed with a different key (a test build, say) is already there. Uninstall it first, but uninstalling erases its data, so back up before.
 
 **Update button does nothing?** On first use, allow "install unknown apps" for the app: it jumps to the settings page, then come back and tap 更新 again. Or tap 「用瀏覽器下載」 to install by hand.
 
 **White screen or "can't start WebView"?** Android System WebView is disabled or missing. Enable or update it in system settings.
 
-**Where do exports go?** APK: `Download/墨/` (Android 9 and below need storage permission first). Web: your browser's downloads.
+**Where do saved images and backups go?** APK: `Download/墨/` (Android 9 and below need storage permission first). Web: your browser's downloads.
 
-**Web and app progress differ?** They store data separately. Move it with 設定 → 資料 → 匯出完整備份 / 匯入備份 (合併).
+**Web and app progress differ?** They store data separately. Move it with 設定 → 資料 → 備份全部 / 從備份還原 (合併).
 
 **Ink vanished on iPhone?** Safari probably cleared a plain tab's site data. Add to Home Screen and back up regularly.
 
@@ -294,6 +294,7 @@ Fonts are subsets with only the needed characters, renamed MoUKai / MoTWKai / Mo
 
 From the [Releases](https://github.com/chitintim/chinese-handwriting-app/releases) tags.
 
+- **v0.15.0** **A simpler app**: far fewer options in view; 開始 goes straight to writing; a copy is finished only when you press 完成, then offers the next chapter, saving an image and a dedication; one button bar with everything else under 更多; cleared writing can be brought back; an update that cannot finish leaves the old version working; your settings survive a slow start and restoring a backup keeps this device's screen settings; finger writing is never removed by itself; the Back button closes what is open; finished work keeps its own signature and brush whatever you change later; chanting has its own dedication name and larger type on phones; backups are now 備份全部 / 從備份還原; and the app opens with much less to download.
 - **v0.14.0** **迴向給**: enter a name and the merit is dedicated in one line, 「迴向○○○往生淨土」 (or 福慧增長): in the 落款 of a sutra you copy, and after the 迴向偈 when you finish chanting. Each copy keeps its own; the name stays on your device. The home card can be folded to one line (收起 / 展開), and stays that way.
 - **v0.13.1** The words on the home card, in 關於與隨喜 and at the top of this page, in memory of Mom.
 - **v0.13.0** **誦經 · 念佛, a chanting mode**: read six sutras and mantras aloud in large type, with lines and pages that keep phrases whole, easy page flips with a preview of the next phrase, 粵拼 / 拼音 for the difficult characters, rounds, opening and closing verses, automatic page turning, and a 念佛 counter with 108 to a round. Your place and tallies stay on the device.

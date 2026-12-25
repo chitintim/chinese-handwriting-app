@@ -91,16 +91,17 @@
   function resolve(cp, o) {
     o = o || {};
     var cfg = cp.copy.cfg, st = MX.Model.settings, dir = cfg.dir === 'h' ? 'h' : 'v', script = cfg.script === 'simp' ? 'simp' : 'trad';
-    var name = String(o.name !== undefined ? o.name : (st.name || '')).replace(/\s+/g, ''), bud = !!cp.text && cp.text.category === 'buddhist';
+    var sg = Closing.sigFor(cp.copy), sx = sg.x || {};       // the copy's signature; its x = what an older export screen had chosen
+    var name = String(o.name !== undefined ? o.name : sg.name).replace(/\s+/g, ''), bud = !!cp.text && cp.text.category === 'buddhist';
     function pick(v, list, def) { return list.indexOf(v) >= 0 ? v : def; }
     var d = {
       dir: dir, script: script, name: name,
       format: o.format === 'scroll' && dir === 'v' ? 'scroll' : (o.format === 'pages' ? 'pages' : 'sheet'),
       paper: o.paper === 'white' ? 'white' : 'xuan',
       rules: ['zhu', 'wu', 'mi', 'none'].indexOf(o.rules) >= 0 ? o.rules : 'zhu',
-      border: !!o.border, title: o.title !== false, sign: o.sign !== undefined ? !!o.sign : !!name || (bud && !!cp.copy.ded), seal: o.seal !== undefined ? !!o.seal : !!name,
-      hui: o.hui !== undefined ? !!o.hui : !!st.sigHui, ded: bud && o.ded !== false ? Closing.dedOf(cp.copy.ded) : null, dateStyle: pick(o.dateStyle !== undefined ? o.dateStyle : st.sigDate, ['gz', 'ce', 'none'], 'gz'),
-      suffix: pick(o.suffix !== undefined ? o.suffix : st.sigWord, bud ? Closing.SUFFIX_KEYS : ['shu', 'lin'], bud ? 'jing' : 'shu'), buddhist: bud, dizi: st.sigDizi !== false,
+      border: !!o.border, title: cfg.titleAuto ? o.titleAuto === true : o.title !== false, sign: o.sign !== undefined ? !!o.sign : !!name || (bud && !!cp.copy.ded), seal: o.seal !== undefined ? !!o.seal : !!name,
+      hui: o.hui !== undefined ? !!o.hui : !!(sx.hui !== undefined ? sx.hui : sg.hui), ded: bud && o.ded !== false ? Closing.dedOf(cp.copy.ded) : null, dateStyle: pick(o.dateStyle !== undefined ? o.dateStyle : (sx.date || sg.date), ['gz', 'ce', 'none'], 'gz'),
+      suffix: pick(o.suffix !== undefined ? o.suffix : (sx.word || sg.word), bud ? Closing.SUFFIX_KEYS : ['shu', 'lin'], bud ? 'jing' : 'shu'), buddhist: bud, dizi: sg.dizi,
       sealStyle: o.sealStyle === 'red' ? 'red' : 'white', punct: !!o.punct && cfg.punct === 'show', tpl: !!o.tpl, out: o.out === 'pdf' || o.out === 'print' ? o.out : 'png',
       date: +o.date || copyDate(cp.copy), font: o.font || st.tplFont, res: RES_PX[o.res] ? o.res : 'print'
     };
@@ -463,7 +464,7 @@
   // Paint the items of page `pg` at u px per cell on ctx, whose origin is the page's top-left. cull = {x0, y0, x1, y1} (page px) skips everything that cannot touch
   // that rectangle (the tiled export draws the SAME full-scale picture through a translated context, one tile at a time); null = paint everything.
   function paintItems(ctx, cp, L, pg, u, cull) {
-    var d = L.d, paper = PAPER[d.paper], inkStyle = MX.Ink.style(MX.Model.settings), ink = cp.copy.ink, roles = byRole(pg);
+    var d = L.d, paper = PAPER[d.paper], inkStyle = MX.Ink.style(MX.Model.penOf(cp.copy)), ink = cp.copy.ink, roles = byRole(pg);
     ctx.lineCap = 'butt';
     ROLES.forEach(function (role) {
       roles[role].forEach(function (it) {
@@ -856,6 +857,31 @@
   // The panel under the status line that holds the finished files (one 儲存 button per file, each PNG also as an <img>, a PDF with 開啟 PDF 列印): shared by the 匯出作品 screen
   // and the 練習紙 screen (print.js). The browser only RENDERS on the big button; the saving happens from these buttons' own taps (a fresh user activation).
   function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  // where only the share sheet keeps a file (a phone or tablet browser) the button says so
+  function saveWord() {
+    var share = false;
+    try { share = !window.MoBridge && MX.isMobileBrowser() && typeof navigator.share === 'function' && typeof navigator.canShare === 'function'; } catch (e) { share = false; }
+    return share ? '儲存／分享' : '儲存';
+  }
+  // Resolves once the screen has been painted (so 處理中… is seen before a long job begins); the timer covers a hidden page, where no frame comes.
+  function painted() {
+    return new Promise(function (res) {
+      var done = false;
+      function fin() { if (!done) { done = true; res(); } }
+      requestAnimationFrame(function () { setTimeout(fin, 0); });
+      setTimeout(fin, 200);
+    });
+  }
+  // The full-screen page of 儲存作品 and 列印練習紙: 返回 top left, a scrolling body, and under it the one primary button (the body ends above it).
+  // o = {title, attrs, onSave, onClose} -> {body, btn, api}
+  function sheetShell(o) {
+    var root = h('div', Object.assign({ class: 'exp fin' }, o.attrs)), api = MX.overlay(root, o.onClose);
+    var body = h('div', { class: 'finbody' }), btn = h('button', { type: 'button', class: 'on big', 'data-act': 'save', onclick: o.onSave });
+    root.appendChild(h('div', { class: 'finhead' }, [h('button', { type: 'button', 'data-act': 'back', class: 'backbtn', text: MX.t('返回'), onclick: function () { api.close(); } }), h('h1', { text: o.title })]));
+    root.appendChild(body);
+    root.appendChild(h('div', { class: 'finfoot' }, [btn]));
+    return { body: body, btn: btn, api: api };
+  }
   function makePanel(panel, status) {
     function clear() {
       (panel._urls || []).forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) { /* ignore */ } });
@@ -878,21 +904,23 @@
       try { w = window.open(url, '_blank'); } catch (e) { w = null; }
       if (!w) { MX.toast(MX.t('瀏覽器擋住了新視窗：請按「儲存」，再用 PDF 閱讀器列印')); status.textContent = MX.t('新視窗被擋住了'); } else status.textContent = MX.t('已在新分頁開啟，請用瀏覽器的列印功能');
     }
+    // a picture small enough to be shown (and so to be long-pressed)
+    function previewed(f) { return /^image\//.test(f.mime) && f.w * f.h <= LIM.IMG_PX; }
     function show(files) {
       clear();
-      var many = files.length > 1;
+      var many = files.length > 1, word = saveWord();
       (files.notes || []).forEach(function (n) { panel.appendChild(h('div', { class: 'note', 'data-role': 'save-note', text: n })); });
-      panel.appendChild(h('div', { class: 'note', 'data-role': 'save-ready', text: MX.t(many ? '檔案已備妥（{n} 個）。請按「儲存」，每頁一個。' : '檔案已備妥（{n} 個）。請按「儲存」。', { n: files.length }) + (files[0].mime === 'application/pdf' ? '' : MX.I18n.sep() + MX.t('儲存不了時，長按圖片選「儲存圖片」。')) }));
+      panel.appendChild(h('div', { class: 'note', 'data-role': 'save-ready', text: MX.t(many ? '檔案已備妥（{n} 個）。請按「{b}」，每頁一個。' : '檔案已備妥（{n} 個）。請按「{b}」。', { n: files.length, b: MX.t(word) }) + (files.some(previewed) ? MX.I18n.sep() + MX.t('儲存不了時，長按圖片選「儲存圖片」。') : '') }));
       files.forEach(function (f, i) {
         var item = h('div', { class: 'savefile', 'data-idx': i }, [
           h('div', { class: 'note', 'data-zh': '', text: f.name + ' · ' + kb(f.blob.size) }),
-          h('button', { class: 'on big', 'data-act': 'save-file', 'data-idx': i, text: many ? MX.t('儲存 第 {i} 個（共 {n}）', { i: i + 1, n: files.length }) : MX.t('儲存'), onclick: function (ev) { saveOne(f, ev.currentTarget); } })
+          h('button', { class: 'on big', 'data-act': 'save-file', 'data-idx': i, text: many ? MX.t('{b} 第 {i} 個（共 {n}）', { b: MX.t(word), i: i + 1, n: files.length }) : MX.t(word), onclick: function (ev) { saveOne(f, ev.currentTarget); } })
         ]);
         if (f.mime === 'application/pdf') {
           item.appendChild(h('button', { class: 'big', 'data-act': 'print-open', text: MX.t('開啟 PDF 列印'), onclick: function () { openPdf(f); } }));
           item.appendChild(h('div', { class: 'note', 'data-role': 'print-note', text: MX.t('網頁：開啟後用瀏覽器的列印（列印比例選「實際大小」）。手機 App：儲存後用 PDF 檢視器的列印功能。') }));
         }
-        if (/^image\//.test(f.mime) && f.w * f.h <= LIM.IMG_PX) {
+        if (previewed(f)) {
           var url = URL.createObjectURL(f.blob);
           panel._urls.push(url);
           item.appendChild(h('img', { class: 'saveimg', 'data-role': 'save-img', alt: f.name, src: url, loading: 'lazy', decoding: 'async', draggable: 'false' }));
@@ -914,7 +942,7 @@
     // what print.js (the print PDF and the practice sheets) shares with this file
     int: {
       paintItems: paintItems, encodeRegion: encodeRegion, yieldUi: yieldUi, release: release, limits: function (ctl) { return Object.assign({}, LIM, lowMem() ? LOW : {}, (ctl && ctl.lim) || {}); },
-      makePanel: makePanel, ymd: ymd, TPL_COL: TPL_COL, INK: INK, RULE_ZHU: RULE_ZHU, RULE_WU: RULE_WU, itemBox: itemBox, byRole: byRole, kb: kb
+      makePanel: makePanel, saveWord: saveWord, painted: painted, sheetShell: sheetShell, ymd: ymd, TPL_COL: TPL_COL, INK: INK, RULE_ZHU: RULE_ZHU, RULE_WU: RULE_WU, itemBox: itemBox, byRole: byRole, kb: kb
     },
 
     // Render the whole export. Returns [{name, blob, mime, w, h, pages, size}]: PNG per page, or ONE multi-page PDF (分頁 + out 'pdf'); `.notes` = messages for the user.
@@ -964,26 +992,28 @@
       return { files: files, status: st, notes: files.notes };
     },
 
-    // ---- export screen: static scaled preview (re-rendered only when an option changes), big segmented options
-    openSheet: function (cp0) {
-      var st = MX.Model.settings, textId = cp0.copy.textId, secId = MX.Model.sid(cp0.copy), ui = { cp: cp0, o: {}, page: 0, seq: 0, L: null };
-      var KEEP = ['res', 'paperSize', 'margin', 'dpi', 'paper', 'rules', 'border', 'title', 'sign', 'seal', 'dateStyle', 'suffix', 'sealStyle', 'hui', 'punct', 'tpl'];
+    // ---- 儲存作品: a static scaled preview (re-rendered only when an option changes), a few rows, the rest under 更多選項, and 產生圖片 / 產生 PDF at the bottom.
+    // opt.onClose() runs when the screen is left.
+    openSheet: function (cp0, opt) {
+      var st = MX.Model.settings, textId = cp0.copy.textId, secId = MX.Model.sid(cp0.copy), ui = { cp: cp0, o: {}, typed: false, page: 0, seq: 0, L: null };
+      // the choices remembered for the next work. 日期, 敬語 and 迴向偈 are not among them: they belong to each copy's signature.
+      var KEEP = ['res', 'paperSize', 'margin', 'dpi', 'paper', 'rules', 'border', 'title', 'sign', 'seal', 'sealStyle', 'punct', 'tpl'];
       var saved = st.exp || {};
       KEEP.forEach(function (k) { if (saved[k] !== undefined) ui.o[k] = saved[k]; });
-      var root = h('div', { class: 'exp', 'data-screen': 'export' });
-      var api = MX.overlay(root);
-      var status = h('div', { class: 'note', 'data-role': 'exp-status' });
+      // APK: the button renders and saves through the native bridge. Browser: it only RENDERS the files; the 儲存 buttons of the panel (one per file / page) do the saving from their own tap
+      // (a browser download started after long async work has lost its user activation, and Android Chrome silently drops it). Each PNG is also shown as an <img> (long-press to save).
+      var native = !!(window.MoBridge && typeof window.MoBridge.saveFile === 'function');
+      var pending = false, later = MX.debounce(function () { drawControls(); refresh(); }, 500);
+      var ws = sheetShell({ title: MX.t('儲存作品'), attrs: { 'data-screen': 'export' }, onSave: save, onClose: function () { later.cancel(); ui.seq++; if (opt && opt.onClose) opt.onClose(); } });
+      var api = ws.api, btnSave = ws.btn;
+      var status = h('div', { class: 'note', 'data-role': 'exp-status', role: 'status' });
       var infoBox = h('div', { class: 'note expinfo', 'data-role': 'exp-info' });
       var box = h('div', { class: 'prevbox', 'data-role': 'exp-box' });
       var nav = h('div', { class: 'prevnav' });
-      var ctrl = h('div', { 'data-role': 'exp-opts' });
-      // APK: 儲存 renders and saves through the native bridge. Browser: the button only RENDERS the files; the 儲存 buttons of the panel (one per file / page) do the saving from their own tap
-      // (a browser download started after long async work has lost its user activation, and Android Chrome silently drops it). Each PNG is also shown as an <img> (long-press to save).
-      var native = !!(window.MoBridge && typeof window.MoBridge.saveFile === 'function');
-      var btnSave = h('button', { class: 'on big', 'data-act': 'save', text: native ? MX.t('儲存') : MX.t('產生檔案'), onclick: save });
       var panel = h('div', { class: 'savepanel', 'data-role': 'save-panel' });
-      root.appendChild(h('div', { class: 'topbar' }, [h('h1', { class: 'grow', text: MX.t('匯出作品') }), btnSave,
-        h('button', { class: 'big', 'data-act': 'back', text: MX.t('返回'), onclick: function () { api.close(); } })]));
+      // the rows: what is needed, up to 落款 | the 署名 field (never redrawn while it is typed in) | 印章 | 更多選項
+      var rowsTop = h('div'), nameBox = h('div', { 'data-role': 'exp-sign' }), rowsSeal = h('div'), rowsMore = h('div');
+      var ctrl = h('div', { 'data-role': 'exp-opts' }, [rowsTop, nameBox, rowsSeal, MX.Form.block('exp', '更多選項', [rowsMore])]);
       var fpBox = h('div', { class: 'note fpnote', 'data-role': 'fp-note' });
       function updateFp() {
         var ch = false;
@@ -992,14 +1022,32 @@
         fpBox.hidden = !ch;
       }
       updateFp();
-      root.appendChild(status); root.appendChild(fpBox); root.appendChild(infoBox); root.appendChild(panel); root.appendChild(box); root.appendChild(nav); root.appendChild(ctrl);
+      [fpBox, panel, box, nav, status, ctrl, infoBox].forEach(function (n) { ws.body.appendChild(n); });
+      function opts() { return ui.typed ? Object.assign({}, ui.o, { sign: true }) : ui.o; }      // a name just typed here is meant to be seen
 
+      // 署名, for a work that has no name and no handwritten 落款: it is this copy's signature
+      function setupName() {
+        nameBox.innerHTML = '';
+        ui.typed = false;
+        var c = ui.cp.copy;
+        if (MX.Closing.sigFor(c).name || MX.Model.signInk(c).sig) return;
+        nameBox.appendChild(MX.Form.list(['name'], { st: st, copy: c, buddhist: !!ui.cp.text && ui.cp.text.category === 'buddhist', on: function () {
+          ui.typed = !!MX.Closing.sigFor(c).name;
+          ui.cp = E.ctx(c, ui.cp.text, Layout.cellsFor(ui.cp.text, c));
+          c.total = ui.cp.cells.length; MX.Model.saveMeta(c);
+          clearPanel(); pending = true; later();
+        } }));
+      }
+      // the writings of this section that hold something; each is told apart by its number
       function scopes() {
-        var list = [], act = MX.Model.activeCopy(textId, secId);
-        if (act) list.push([act.id, MX.t('目前這一遍')]);
-        MX.Model.archived(textId, secId).forEach(function (c) { list.push([c.id, MX.t('存檔 {date}', { date: MX.fmtDate(c.archivedAt || c.updatedAt) })]); });
-        if (!list.some(function (x) { return x[0] === ui.cp.copy.id; })) list.unshift([ui.cp.copy.id, ui.cp.copy.status === 'archived' ? MX.t('存檔') : MX.t('目前這一遍')]);
-        return list;
+        var M = MX.Model, act = M.activeCopy(textId, secId);
+        return Object.keys(M.copies).map(function (id) { return M.copies[id]; }).filter(function (c) {
+          if (c.id === ui.cp.copy.id) return true;
+          return c.textId === textId && M.sid(c) === secId && (c.filled > 0 || !!c.completedAt) && (c.status === 'archived' || (!!act && c.id === act.id));
+        }).sort(function (a, b) { return writingNo(b) - writingNo(a); }).map(function (c) {
+          var going = !c.completedAt && c.status !== 'archived';
+          return [c.id, MX.t(going ? '第 {n} 遍 · 進行中' : '第 {n} 遍 · {date}', { n: writingNo(c), date: MX.fmtDate(copyDate(c)) })];
+        });
       }
       async function switchCopy(id) {
         var c = MX.Model.copies[id];
@@ -1010,7 +1058,7 @@
         ui.cp = E.ctx(c, text, Layout.cellsFor(text, c));
         ui.o.format = undefined; ui.o.ratio = undefined; ui.o.perLine = undefined; ui.o.orient = undefined; ui.page = 0;
         updateFp();
-        drawControls(); refresh();
+        setupName(); drawControls(); refresh();
       }
       function persist() {
         var o = {};
@@ -1019,61 +1067,67 @@
       }
       function set(k, v, noPersist) {
         ui.o[k] = v;
+        if (k === 'sign') ui.typed = false;
         if (k === 'format') { ui.o.ratio = undefined; ui.o.orient = undefined; ui.page = 0; if (v !== 'pages') { ui.o.merge = undefined; if (ui.o.out === 'pdf') ui.o.out = undefined; } }
         if (k === 'out' || k === 'paperSize' || k === 'orient') ui.page = 0;
         if (KEEP.indexOf(k) >= 0 && !noPersist) persist();
         drawControls(); refresh();
       }
+      function buttonLabel(d) { return native ? MX.t('儲存') : MX.t(d.out === 'print' || (d.out === 'pdf' && d.format === 'pages') ? '產生 PDF' : '產生圖片'); }
       function drawControls() {
-        var d = resolve(ui.cp, ui.o), cfg = ui.cp.copy.cfg, rows = [], onoff = [[true, MX.t('有')], [false, MX.t('無')]];
-        function row(k, label, opts, val, fn) {
-          rows.push(MX.Form.row(label, MX.Form.seg(opts, val, fn || function (v) { set(k, v); }), k));
+        var d = resolve(ui.cp, opts()), cfg = ui.cp.copy.cfg, into, onoff = [[true, MX.t('有')], [false, MX.t('無')]], print = d.out === 'print';
+        function row(k, label, list, val, fn) {
+          into.appendChild(MX.Form.row(label, MX.Form.seg(list, val, fn || function (v) { set(k, v); }), k));
         }
+        function note(role, text) { into.appendChild(h('div', { class: 'note', 'data-role': role, text: text })); }
+        [rowsTop, rowsSeal, rowsMore].forEach(function (n) { n.innerHTML = ''; });
+
+        into = rowsTop;
         var sc = scopes();
-        if (sc.length > 1) rows.push(MX.Form.row(MX.t('範圍'), MX.Form.seg(sc, ui.cp.copy.id, function (v) { switchCopy(v); }), 'range'));
+        if (sc.length > 1) row('range', MX.t('範圍'), sc, ui.cp.copy.id, function (v) { switchCopy(v); });
+        var outs = [['png', MX.t('圖片')]]; if (d.format === 'pages') outs.push(['pdf', 'PDF']); outs.push(['print', MX.t('列印')]);
+        row('out', MX.t('用途'), outs, d.format !== 'pages' && d.out === 'pdf' ? 'png' : d.out);
         var fmts = [['sheet', MX.t('單張')]]; if (d.dir === 'v') fmts.push(['scroll', MX.t('手卷')]); fmts.push(['pages', MX.t('分頁')]);
         row('format', MX.t('格式'), fmts, d.format);
-        var print = d.out === 'print';
-        row('out', MX.t('輸出'), d.format === 'pages' ? [['png', MX.t('PNG 逐頁')], ['pdf', MX.t('PDF 一份')], ['print', MX.t('列印用 PDF')]] : [['png', MX.t('PNG 圖片')], ['print', MX.t('列印用 PDF')]], d.format !== 'pages' && d.out === 'pdf' ? 'png' : d.out);
+        if (print) row('paperSize', MX.t('紙張'), [['A4', 'A4'], ['A3', 'A3'], ['Letter', 'Letter']], d.paperSize);
+        else row('paper', MX.t('紙色'), [['xuan', MX.t('宣紙')], ['white', MX.t('純白')]], d.paper);
+        row('rules', MX.t('欄線'), [['zhu', MX.t('朱絲欄')], ['wu', MX.t('烏絲欄')], ['mi', MX.t('米字格')], ['none', MX.t('無#kind')]], d.rules);
+        row('sign', MX.t('落款'), onoff, d.sign);
+
+        into = rowsSeal;
+        if (d.name && !nameBox.firstChild) note('exp-name', MX.t('署名：{name}', { name: d.name }));
+        // with a choice of writings and the 署名 field on the screen the rows are many: 印章 then waits under 更多選項
+        var sealLater = sc.length > 1 && !!nameBox.firstChild;
+        if (d.name && !sealLater) row('seal', MX.t('印章'), onoff, d.seal);
+
+        into = rowsMore;
+        if (d.name && sealLater) row('seal', MX.t('印章'), onoff, d.seal);
         if (print) {
-          row('paperSize', MX.t('紙張'), [['A4', 'A4'], ['A3', 'A3'], ['Letter', 'Letter']], d.paperSize);
           row('orient', MX.t('紙張方向'), [['p', MX.t('直向')], ['l', MX.t('橫向')]], d.orient);
           row('margin', MX.t('邊界'), [[8, MX.t('窄 8 mm')], [12, MX.t('標準 12 mm')], [20, MX.t('寬 20 mm')]], d.margin);
         } else if (d.format !== 'scroll') row('ratio', d.format === 'pages' ? MX.t('頁面比例') : MX.t('比例'), RATIO_LIST, d.ratio);
         row('perLine', d.dir === 'v' ? MX.t('每行字數（每欄）') : MX.t('每行字數'), [[0, MX.t('自動')], [8, '8'], [10, '10'], [12, '12'], [15, '15'], [20, '20'], [25, '25']], d.perLine);
         if (print) {
           row('dpi', MX.t('解析度'), [[150, MX.t('150 dpi 草稿')], [300, MX.t('300 dpi 列印')], [600, MX.t('600 dpi 精細')]], d.dpi);
-          rows.push(h('div', { class: 'note', 'data-role': 'print-note', text: MX.t('依紙張大小與 dpi 輸出實際像素，和字數無關。列印時請選「實際大小」（不要縮放）。') + MX.I18n.sep() + (d.format === 'scroll' ? MX.t('手卷會在欄與欄之間切成數頁，由右到左接起來。') + MX.I18n.sep() : '') + MX.t('一律白紙（省墨）。') }));
+          note('print-note', MX.t('依紙張大小與 dpi 輸出實際像素，和字數無關。列印時請選「實際大小」（不要縮放）。') + MX.I18n.sep() + (d.format === 'scroll' ? MX.t('手卷會在欄與欄之間切成數頁，由右到左接起來。') + MX.I18n.sep() : '') + MX.t('一律白紙（省墨）。'));
         } else {
-          row('res', MX.t('解析度'), RES_LIST, d.res);
-          rows.push(h('div', { class: 'note', 'data-role': 'res-note', text: MX.t('解析度是每個字有多清楚，和字數多少無關：螢幕約 100 像素（檔案小）、列印約 220 像素、高清約 300 像素（檔案大）。') }));
+          row('res', MX.t('解析度'), RES_LIST.map(function (r) { return [r[0], MX.t(r[1])]; }), d.res);
+          note('res-note', MX.t('解析度是每個字有多清楚，和字數多少無關：螢幕約 100 像素（檔案小）、列印約 220 像素、高清約 300 像素（檔案大）。'));
           if (d.format === 'pages' && d.out === 'png') row('merge', MX.t('合併長圖'), [[false, MX.t('分開存')], [true, MX.t('合成一張')]], d.merge);
-          row('paper', MX.t('紙色'), [['xuan', MX.t('宣紙')], ['white', MX.t('純白')]], d.paper);
         }
-        row('rules', MX.t('欄線'), [['zhu', MX.t('朱絲欄')], ['wu', MX.t('烏絲欄')], ['mi', MX.t('米字格')], ['none', MX.t('無')]], d.rules);
-        row('border', MX.t('邊框'), onoff, d.border);
-        row('title', MX.t('題目'), onoff, d.title);
-        row('sign', MX.t('落款'), onoff, d.sign);
-        if (d.sign) {
-          row('dateStyle', MX.t('日期'), [['gz', MX.t('干支年')], ['ce', MX.t('公元年')], ['none', MX.t('不寫')]], d.dateStyle);
-          row('suffix', d.buddhist ? MX.t('敬語') : MX.t('署款'), d.buddhist ? Closing.SUFFIX_KEYS.map(function (k) { return [k, Closing.suffix('trad', k)]; }) : [['shu', MX.t('書')], ['lin', MX.t('臨')]], d.suffix);
-          if (!cfg.closing && d.buddhist) row('hui', MX.t('迴向'), onoff, d.hui);
-          if (d.buddhist && Closing.dedOf(ui.cp.copy.ded)) row('ded', MX.t('迴向給'), onoff, !!d.ded);
-        }
-        if (d.name) {
-          row('seal', MX.t('印章'), onoff, d.seal);
-          if (d.seal) row('sealStyle', MX.t('印文'), [['white', MX.t('白文')], ['red', MX.t('朱文')]], d.sealStyle);
-        }
+        row('border', MX.t('邊框'), [onoff[0], [false, MX.t('無#kind')]], d.border);
+        row('title', MX.t('標題'), onoff, d.title, cfg.titleAuto ? function (v) { set('titleAuto', v); } : undefined);       // (titleAuto: this work only, not remembered)
         if (cfg.punct === 'show') row('punct', MX.t('標點'), onoff, d.punct);
         row('tpl', MX.t('範本字'), onoff, d.tpl);
-        ctrl.innerHTML = '';
-        rows.forEach(function (r) { ctrl.appendChild(r); });
-        ctrl.appendChild(h('div', { class: 'note', text: d.name ? MX.t('姓名：{name}（可在「設定」更改）', { name: d.name }) : MX.t('尚未設定姓名：到「設定」輸入姓名，才會有落款姓名與印章。') }));
+        if (d.sign && d.buddhist && Closing.dedOf(ui.cp.copy.ded)) row('ded', MX.t('迴向給'), onoff, !!d.ded);
+        if (d.name && d.seal) row('sealStyle', MX.t('印文'), [['white', MX.t('白文')], ['red', MX.t('朱文')]], d.sealStyle);
+        if (!btnSave.disabled) btnSave.textContent = buttonLabel(d);
       }
       var pan = makePanel(panel, status);
-      var clearPanel = pan.clear, showPanel = pan.show;
+      function clearPanel() { pan.clear(); btnSave.classList.add('on'); }
+      function showPanel(files) { pan.show(files); btnSave.classList.remove('on'); }       // the files are ready: their own 儲存 is the next step
       function px(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-      // the size line under the status: file count and estimated size, strips, very large images, the PDF cap
+      // the size line under the rows: file count and estimated size, strips, very large images, the PDF cap
       function showInfo(inf, L) {
         var lines = [], mp = Math.round(inf.maxPx / 1e6);
         lines.push((inf.pdf ? MX.t('PDF 1 個，預估約 {size}（實際大小依寫了多少字而定）', { size: kb(inf.bytes) }) : MX.t('檔案 {n} 個，預估約 {size}（實際大小依寫了多少字而定）', { n: inf.files, size: kb(inf.bytes) })));
@@ -1090,11 +1144,14 @@
         lines.forEach(function (t, i) { infoBox.appendChild(h('div', { 'data-role': i === 0 ? 'exp-size' : 'exp-warn', text: t })); });
       }
       async function refresh() {
+        later.cancel(); pending = false;       // this preview takes the place of one still waiting
         clearPanel();
         var seq = ++ui.seq;
         status.textContent = MX.t('處理中…');
+        await painted();
+        if (seq !== ui.seq) return;
         var L;
-        try { L = compose(ui.cp, ui.o); await prepare(ui.cp, L); } catch (e) { MX.err(e); status.textContent = MX.t('預覽失敗'); return; }
+        try { L = compose(ui.cp, opts()); await prepare(ui.cp, L); } catch (e) { MX.err(e); status.textContent = MX.t('預覽失敗'); return; }
         if (seq !== ui.seq) return;
         ui.L = L;
         var cv, npages = L.pages.length, sz, inf;
@@ -1128,28 +1185,29 @@
           nav.appendChild(h('button', { 'data-act': 'pnext', text: MX.t('下一頁'), disabled: ui.page >= npages - 1 ? true : null, onclick: function () { ui.page++; refresh(); } }));
         }
       }
-      function progress(f) { status.textContent = MX.t('正在產生… {n}%', { n: Math.round(f * 100) }); }
+      function progress(f) { status.textContent = btnSave.textContent = MX.t('正在產生… {n}%', { n: Math.round(f * 100) }); }
+      function ready() { btnSave.disabled = false; btnSave.textContent = buttonLabel(resolve(ui.cp, opts())); }
       async function save() {
+        if (pending) { later.cancel(); drawControls(); refresh(); }      // a name typed a moment ago is in the file, and its preview does not clear the panel later
+        clearPanel();
         btnSave.disabled = true;
-        if (!native) {
-          status.textContent = MX.t('處理中…');
-          var seq0 = ui.seq;
-          try {
-            var files = await E.build(ui.cp, ui.o, { progress: progress });
-            if (seq0 === ui.seq) { showPanel(files); status.textContent = MX.t('檔案已備妥，請按「儲存」'); try { panel.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
-          } catch (e) { MX.err(e); MX.toast(MX.t('匯出失敗')); status.textContent = MX.t('匯出失敗'); }
-          btnSave.disabled = false;
-          return;
-        }
-        status.textContent = MX.t('儲存中…');
+        status.textContent = btnSave.textContent = MX.t('處理中…');
+        var seq0 = ui.seq;
+        await painted();
         try {
-          var r = await E.run(ui.cp, ui.o, { progress: progress });
-          MX.toast(r.files.length > 1 ? MX.t('已匯出 {n} 個檔案 · {status}', { n: r.files.length, status: r.status }) : r.status);
-          status.textContent = MX.t('已儲存：{names}', { names: r.files.map(function (f) { return f.name; }).join(MX.t('、')) }) + (r.notes && r.notes.length ? MX.t('　') + r.notes.join(' ') : '');
-          if (r.files.some(function (f) { return f.mime === 'application/pdf'; })) status.textContent += MX.t('　（用手機的 PDF 檢視器就能列印）');
-        } catch (e) { MX.err(e); MX.toast(MX.t('匯出失敗')); status.textContent = MX.t('匯出失敗'); }
-        btnSave.disabled = false;
+          if (!native) {
+            var files = await E.build(ui.cp, opts(), { progress: progress });
+            if (seq0 === ui.seq) { showPanel(files); status.textContent = MX.t('檔案已備妥，請按「{b}」', { b: MX.t(saveWord()) }); try { panel.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
+          } else {
+            var r = await E.run(ui.cp, opts(), { progress: progress });
+            MX.toast(r.files.length > 1 ? MX.t('已儲存 {n} 個檔案 · {status}', { n: r.files.length, status: r.status }) : r.status);
+            status.textContent = MX.t('已儲存：{names}', { names: r.files.map(function (f) { return f.name; }).join(MX.t('、')) }) + (r.notes && r.notes.length ? MX.t('　') + r.notes.join(' ') : '');
+            if (r.files.some(function (f) { return f.mime === 'application/pdf'; })) status.textContent += MX.t('　（用手機的 PDF 檢視器就能列印）');
+          }
+        } catch (e) { MX.err(e); MX.toast(MX.t('產生失敗')); status.textContent = MX.t('產生失敗'); }
+        ready();
       }
+      setupName();
       drawControls();
       refresh();
       return { close: api.close, ui: ui };

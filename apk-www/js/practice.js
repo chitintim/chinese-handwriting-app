@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var MX = window.MX, h = MX.h, Draw = MX.Draw, Layout = MX.Layout, Model = MX.Model;
+  var MX = window.MX, h = MX.h, Draw = MX.Draw, Layout = MX.Layout, Model = MX.Model, Store = MX.Store;
   var S = null;          // active practice state
   var showSeq = 0;
 
@@ -9,7 +9,7 @@
   function keepOn(v) {
     try { var b = bridge(); if (b && typeof b.keepScreenOn === 'function') b.keepScreenOn(!!v); } catch (e) { MX.err(e); }
   }
-  function inkStyle() { return MX.Ink.style(settings()); }
+  function inkStyle() { return MX.Ink.style(Model.penOf(S && S.copy)); }       // the copy's own pen once it is written
   var Ink = MX.Ink;
   var stats = { full: 0, region: 0, paints: 0, clears: 0 };     // instrumentation (tests): full-page ink redraws vs. region repaints
 
@@ -27,7 +27,7 @@
         if (/^unknown section/.test(e.message || '') && (MX.Library.entry(copy.textId) || {}).sections > 1) {
           if (seq === showSeq) {
             window.addEventListener('hashchange', function () { setTimeout(function () { MX.toast(MX.t('這份字帖的章節已更新，請從章節列表選擇。'), 4000); }, 0); }, { once: true });     // after the route has cleared #layer
-            location.replace(MX.Screens.hash('text', copy.textId));
+            MX.nav.replace(MX.Screens.hash('text', copy.textId));
           }
           return;
         }
@@ -49,8 +49,8 @@
       S = {
         phone: MX.Device.isPhone(), root: h('div', { class: 'practice' }), copy: copy, text: text, cells: cells, readOnly: !!(opts && opts.readOnly),
         cfg: copy.cfg, g: null, pages: [], pageIdx: 0, slotOf: {}, dpr: 1, token: 0,
-        active: null, stroke: null, erasing: null, ops: [], focus: -1, penSeen: false, lastPen: 0, tick: 0,
-        cap: new Ink.Sampler(), rawOk: false, hint: -1, timers: {}, nextBtn: null, banner: null, rect: null, listeners: [], bai: null, baiFail: false
+        active: null, stroke: null, erasing: null, ops: [], focus: -1, penSeen: false, lastPen: 0, tick: 0, refused: 0, offered: false,
+        cap: new Ink.Sampler(), rawOk: false, hint: -1, timers: {}, banner: null, rect: null, listeners: [], bai: null, baiFail: false
       };
       root.appendChild(S.root);
       S.bar = h('div', { class: S.phone ? 'pbtns' : 'pbar', 'data-role': S.phone ? 'phone-buttons' : null });
@@ -70,6 +70,8 @@
       attach();
       layout();
       keepOn(true);
+      if (!S.readOnly) MX.Strokes.loadManifest().catch(function (e) { MX.err(e); });       // the stroke counts decide automatic turning (no chunk is fetched)
+      recallNote();
       try { fpNotice(copy, text); } catch (e) { MX.err(e); }
     },
     hide: function () {
@@ -126,7 +128,6 @@
     on(ink, 'pointercancel', onUp);
     on(ink, 'lostpointercapture', onUp);
     on(ink, 'contextmenu', function (e) { e.preventDefault(); });
-    on(ink, 'pointerover', function (e) { if (e.pointerType === 'pen') { S.lastPen = Date.now(); S.penSeen = true; } });
     // finger double-tap -> stroke order (gesture.js). The recognizer sees every touch event first; it only ever acts in pen-only mode. Pen events anywhere on the page discard a sequence in progress.
     S.dt = new MX.Gesture.DoubleTap({ hit: hitClient, enabled: tapEnabled, onDouble: function (idx) { openStroke(idx); } });
     on(ink, 'pointerdown', function (e) { var i = hitClient(e.clientX, e.clientY); if (i >= 0) S.lastCell = i; S.dt.down(e); }, true);
@@ -134,7 +135,7 @@
     on(ink, 'pointerup', function (e) { S.dt.up(e); }, true);
     on(ink, 'pointercancel', function (e) { S.dt.cancel(e); }, true);
     ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerover', 'pointerenter', 'pointerrawupdate'].forEach(function (t) {
-      on(window, t, function (e) { if (S && S.dt && e.pointerType === 'pen') S.dt.pen(e); }, true);
+      on(window, t, function (e) { if (S && e.pointerType === 'pen') { penArrived(); if (S.dt) S.dt.pen(e); } }, true);
     });
     on(window, 'resize', onResize);
     on(window, 'orientationchange', onResize);
@@ -142,15 +143,17 @@
     on(document, 'keydown', onKey);
     on(window, 'mo-key', function (e) {
       var d = e.detail;
-      if (MX.StrokePop && MX.StrokePop.isOpen()) return;       // the stroke-order popup uses them to step characters
+      if (MX.dialogOpen()) return;       // nothing turns behind a dialog or a full-screen page (the stroke-order popup uses the keys to step characters)
       if (d === 'next') goRel(1); else if (d === 'prev') goRel(-1);
     });
     on(document, 'visibilitychange', function () { if (document.hidden) flush(); });
     on(window, 'pagehide', flush);
   }
+  function viewport() { return window.innerWidth + 'x' + window.innerHeight + '@' + (window.devicePixelRatio || 1); }
   var onResize = MX.debounce(function () {
     if (!S) return;
     if (S.active !== null) { onResize(); return; }
+    if (S.vp === viewport()) return;       // the same size and pixel ratio: nothing to draw again (a full page takes long, and e-ink flashes)
     if (S.bai && S.g) S.copy.pos = stayPos();         // the band changes the page grid with the orientation: stay on the page of the cell being written
     layout();
   }, 150);
@@ -172,7 +175,7 @@
     for (var i = page.length - 1; i >= 0; i--) if (page[i] >= 0) return page[i];
     return -1;
   }
-  // ---- phone layout. Top bar: [返回 ... 自動 筆順 解說 設定] / section title + n / total / context strip / progress. Bottom bar (thumb): [撤銷 清除 (提示) 上一字 下一字].
+  // ---- phone layout. Top bar: [返回 ... 自動 筆順 更多] / mode word · title + n / total / context strip / progress. Bottom bar (thumb): [撤銷 (提示) 上一字 下一字].
   // 自動 = the auto-advance pill (settings.phoneAuto, tap = on / off, long press = the delay chooser); the delay itself is settings.flipDelay.
   function autoOn() { return settings().phoneAuto !== false; }
   function delayMs() {
@@ -186,6 +189,7 @@
     if (settings().screenType === 'eink') return true;
     try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
   }
+  var MODE_WORD = { trace: '描', copy: '臨', recall: '默' };
   function syncPill() {
     if (!S || !S.pill) return;
     var on = autoOn();
@@ -246,36 +250,32 @@
     var bar = S.bar, top = S.top;
     closeChooser();
     bar.innerHTML = ''; top.innerHTML = '';
-    var notes = MX.Library.hasNotes(S.copy.textId, Model.sid(S.copy));
     var sc = S.cfg.script === 'simp' ? 'simp' : 'trad', tt = S.text.textTitle || S.text.title, st = S.text.sectionTitle || S.text.title;
     var title = S.text.multi ? tt[sc] + ' · ' + st[sc] : S.text.title[sc];
+    title = MX.t(MODE_WORD[S.cfg.mode] || '描') + ' · ' + (title || '');       // which way of writing this is
     S.counter = h('div', { class: 'ctr', 'data-role': 'counter' });
     S.progress = h('i', { style: 'width:0%' });
     S.progBar = h('div', { class: 'bar', 'data-role': 'phone-progress', role: 'progressbar', 'aria-label': MX.t('進度'), 'aria-valuemin': '1' }, [S.progress]);
     S.ctx = h('div', { class: 'pctx', 'data-role': 'ctx-strip', 'data-zh': '', style: 'font-family:' + MX.Draw.uiFam(S.cfg.script) });
     var head = h('div', { class: 'prow head' }, [
-      h('button', { type: 'button', text: MX.t('返回'), 'data-act': 'back', onclick: function () { flush(); if (S.readOnly) history.back(); else location.hash = MX.Screens.backFor(S.copy.textId); } }),
+      h('button', { type: 'button', text: MX.t('返回'), 'data-act': 'back', onclick: function () { flush(); MX.nav.back(MX.Screens.backFor(S.copy.textId)); } }),
       h('div', { class: 'sp' })
     ]);
     S.pill = null;
     if (!S.readOnly) head.appendChild(buildPill());
     head.appendChild(h('button', { type: 'button', text: MX.t('筆順'), 'data-act': 'stroke', onclick: strokeButton }));
-    if (notes) head.appendChild(h('button', { type: 'button', text: MX.t('解說'), 'data-act': 'notes', onclick: openNotes }));
-    head.appendChild(h('button', { type: 'button', text: MX.t('匯出'), 'data-act': 'export', onclick: function () { openExport(); } }));
-    if (!S.readOnly) head.appendChild(h('button', { type: 'button', text: MX.t('設定'), 'data-act': 'settings', onclick: openSettings }));
+    if (S.readOnly) head.appendChild(h('button', { type: 'button', text: MX.t('儲存／分享'), 'data-act': 'export', onclick: openExport }));
+    else head.appendChild(h('button', { type: 'button', text: MX.t('更多'), 'data-act': 'settings', onclick: openMore }));
     top.appendChild(head);
-    top.appendChild(h('div', { class: 'ptrow' }, [h('div', { class: 'ptitle', 'data-role': 'phone-title', text: title || '', style: 'font-family:' + MX.Draw.uiFam(S.cfg.script) }), S.counter, MX.langToggle(true)]));
+    top.appendChild(h('div', { class: 'ptrow' }, [h('div', { class: 'ptitle', 'data-role': 'phone-title', text: title, style: 'font-family:' + MX.Draw.uiFam(S.cfg.script) }), S.counter]));
     top.appendChild(S.ctx);
     top.appendChild(h('div', { class: 'pprog' }, [S.progBar]));
     S.btnPrev = h('button', { type: 'button', text: MX.t('上一字'), 'data-act': 'prev', onclick: function () { goRel(-1); } });
-    S.nextWord = MX.t('下一字');
-    S.nextLabel = h('span', { class: 'lbl', text: S.nextWord });
-    S.btnNext = h('button', { type: 'button', class: 'withico', 'data-act': 'next', onclick: phoneNext }, [S.nextLabel, MX.icon('tri-r', 18)]);
+    buildNext('tri-r', true);
     S.status = h('span', { class: 'sr', role: 'status', 'aria-live': 'polite', 'data-role': 'auto-status' });
     var row = h('div', { class: 'prow main' });
     if (!S.readOnly) {
       row.appendChild(h('button', { type: 'button', text: MX.t('撤銷'), 'data-act': 'undo', onclick: undo }));
-      row.appendChild(h('button', { type: 'button', text: MX.t('清除'), 'data-act': 'clear', onclick: clearPage }));
       if (S.cfg.mode === 'recall') row.appendChild(h('button', { type: 'button', text: MX.t('提示'), 'data-act': 'hint', onclick: hint }));
     }
     row.appendChild(S.btnPrev);
@@ -285,7 +285,10 @@
   }
   // the characters around the current one, in sequence (reading) order, left to right whatever the writing direction; 默 hides the current and the following ones
   function fillCtx() {
-    var cur = S.pages[S.pageIdx][0], n = S.cells.length, i, c, masked, b;
+    var cur = S.pages[S.pageIdx][0], n = S.cells.length, i, c, masked, b, key = cur + ' ' + n + ' ' + S.cfg.mode;
+    for (i = Math.max(0, cur - 3); i <= Math.min(n - 1, cur + 3); i++) key += ' ' + S.cells[i].ch + (S.cells[i].sec !== S.cells[cur].sec ? '*' : '');
+    if (S.ctx.getAttribute('data-key') === key) return;
+    S.ctx.setAttribute('data-key', key);
     S.ctx.innerHTML = '';
     for (i = Math.max(0, cur - 3); i <= Math.min(n - 1, cur + 3); i++) {
       c = S.cells[i]; masked = S.cfg.mode === 'recall' && i >= cur;
@@ -294,17 +297,70 @@
       S.ctx.appendChild(b);
     }
   }
-  function phoneNext() {
+  // ---- the next button (the same in every layout) is a state machine (data-state): next = go on; gaps = on the last page with cells still empty (tap: the first of them); finish = on the last
+  // page, every cell written (tap: complete(), the only way a copy is ever completed); done = on the last page of a completed copy (tap: 圓滿完成).
+  function nextState() {
+    var c = S.copy;
+    if (S.readOnly || S.pageIdx < S.pages.length - 1) return 'next';
+    if (c.completedAt) return 'done';
+    return c.total > 0 && c.filled >= c.total ? 'finish' : 'gaps';
+  }
+  function nextWord(state) {
+    if (state === 'gaps') return MX.t('還有 {n} 字', { n: S.copy.total - S.copy.filled });
+    if (state === 'finish') return MX.I18n.isEn() ? MX.t('完成這一遍') : MX.t('完成');       // (完成 alone is the sheets' "Done")
+    if (state === 'done') return MX.t('已完成');
+    return S.phone ? MX.t('下一字') : (MX.I18n.isEn() ? MX.t('下一字') : MX.t('下一頁'));       // the English bar uses the short word
+  }
+  function buildNext(icon, iconRight) {
+    S.nextLabel = h('span', { class: 'lbl' });
+    var ico = MX.icon(icon, 18);
+    S.btnNext = h('button', { type: 'button', class: 'withico nx', 'data-act': 'next', onclick: nextTap }, iconRight ? [S.nextLabel, ico] : [ico, S.nextLabel]);
+    S.btnNext.addEventListener('pointerdown', function () { if (S) S.nextDown = performance.now(); });
+    return S.btnNext;
+  }
+  // the bars are written only where a value changed: after a stroke an e-ink screen must not refresh them for nothing
+  function setAttr(el, name, v) { v = String(v); if (el.getAttribute(name) !== v) el.setAttribute(name, v); }
+  function setText(el, v) { if (el.textContent !== v) el.textContent = v; }
+  function setOff(el, off) { if (el.disabled !== off) el.disabled = off; }
+  // 完成 takes the place of 下一頁 under the finger: it answers only a press that began FINISH_WAIT after it appeared (an earlier one starts the wait again, but never
+  // beyond FINISH_MAX after it appeared, so that impatient taps do end it)
+  var FINISH_WAIT = 700, FINISH_MAX = 1500;
+  function syncNext() {
+    var st = nextState(), b = S.btnNext;
+    if (st === 'finish' && b.getAttribute('data-state') !== 'finish') S.finishAt = S.finishShown = performance.now();
+    setOff(b, !!S.readOnly && S.pageIdx >= S.pages.length - 1);
+    setAttr(b, 'data-state', st);
+    setAttr(b, 'data-act', st === 'finish' ? 'finish' : (st === 'done' ? 'finished' : 'next'));
+    S.nextWord = nextWord(st);
+    if (!S.pend) setText(S.nextLabel, S.nextWord);
+  }
+  function firstEmpty() {
+    for (var i = 0; i < S.cells.length; i++) if (isEmpty(i)) return i;
+    return -1;
+  }
+  function nextTap(e) {
     if (!S) return;
+    var began = e && e.detail && S.nextDown ? S.nextDown : performance.now();       // the keyboard has no press of its own
     hideNext();
-    if (S.pageIdx < S.pages.length - 1) { goRel(1); return; }
-    if (!S.readOnly && !S.copy.completedAt && S.active === null && S.copy.filled >= S.copy.total && S.copy.total > 0) complete();
+    var st = nextState(), i;
+    if (st === 'next') goRel(1);
+    else if (st === 'gaps') {
+      i = firstEmpty();
+      if (i < 0) return;
+      if (S.slotOf[i] !== undefined) MX.toast(S.phone ? MX.t('這個字還沒有字跡') : MX.t('這一頁還有空格'));
+      else go(pageOf(i));
+    } else if (st === 'finish') {
+      var early = began - S.finishAt < (window.__MX_FINISH_MS === undefined ? FINISH_WAIT : window.__MX_FINISH_MS);       // (the older tests press at once)
+      if (early && began - S.finishShown < FINISH_MAX) S.finishAt = performance.now();
+      else if (S.active === null) complete();
+    }
+    else MX.nav.go(MX.Screens.hash('done', S.copy.id));
   }
   // ---- the pending auto-advance: LCD = the button fills over the delay (a black copy of its content is uncovered by CSS); 電子紙 = static text on the button ("1.5 秒後下一字").
   // The button keeps its size either way (flex-basis 0, fixed height), so nothing moves.
   function showPending(ms, kind) {
     if (!S || !S.phone || !S.btnNext) return;
-    var word = kind === 'finish' ? MX.t('完成') : MX.t('下一字'), sec = secText(ms);
+    var word = MX.t('下一字'), sec = secText(ms);
     S.pend = { ms: ms, kind: kind };
     S.status.textContent = MX.t('{sec} 秒後{word}', { sec: sec, word: word });
     if (staticPending()) {
@@ -335,41 +391,31 @@
     var vert = S.cfg.dir === 'v';
     var bar = S.bar;
     bar.innerHTML = '';
-    function btn(label, act, fn, extra) {
-      var b = h('button', { type: 'button', text: label, 'data-act': act, onclick: fn, class: extra || '' });
-      return b;
-    }
-    function nav(label, act, fn, icon, right) { return MX.btn({ label: label, icon: icon, iconRight: right, act: act, onclick: fn, iconSize: 18 }); }
+    function btn(label, act, fn) { return h('button', { type: 'button', text: label, 'data-act': act, onclick: fn }); }
     // 返回 first (top left of the bar; never at the bottom edge), then the page buttons. Arrows are inline SVG (the UI font has no ◀ ▶).
-    bar.appendChild(btn(MX.t('返回'), 'back', function () { flush(); if (S.readOnly) history.back(); else location.hash = MX.Screens.backFor(S.copy.textId); }));
-    S.btnPrev = land ? nav(MX.t('上一頁'), 'prev', function () { goRel(-1); }, 'tri-u') : (vert ? nav(MX.t('上一頁'), 'prev', function () { goRel(-1); }, 'tri-r', true) : nav(MX.t('上一頁'), 'prev', function () { goRel(-1); }, 'tri-l'));
-    S.btnNext = land ? nav(MX.t('下一頁'), 'next', function () { goRel(1); }, 'tri-d') : (vert ? nav(MX.t('下一頁'), 'next', function () { goRel(1); }, 'tri-l') : nav(MX.t('下一頁'), 'next', function () { goRel(1); }, 'tri-r', true));
+    bar.appendChild(btn(MX.t('返回'), 'back', function () { flush(); MX.nav.back(MX.Screens.backFor(S.copy.textId)); }));
+    S.btnPrev = MX.btn({ label: MX.I18n.isEn() ? MX.t('上一字') : MX.t('上一頁'), aria: MX.t('上一頁'), act: 'prev', onclick: function () { goRel(-1); }, iconSize: 18,
+      icon: land ? 'tri-u' : (vert ? 'tri-r' : 'tri-l'), iconRight: !land && vert });
+    buildNext(land ? 'tri-d' : (vert ? 'tri-l' : 'tri-r'), !land && !vert);
     S.counter = h('div', { class: 'ctr', 'data-role': 'counter' });
     var first, second;
     if (!land && vert) { first = S.btnNext; second = S.btnPrev; } else { first = S.btnPrev; second = S.btnNext; }
     bar.appendChild(first); bar.appendChild(S.counter); bar.appendChild(second);
-    var notes = MX.Library.hasNotes(S.copy.textId, Model.sid(S.copy));
     if (S.readOnly) {
-      bar.appendChild(nav(MX.t('匯出'), 'export', function () { openExport(); }, 'dl'));
       bar.appendChild(btn(MX.t('筆順'), 'stroke', strokeButton));
-      if (notes) bar.appendChild(btn(MX.t('解說'), 'notes', openNotes));
-      bar.appendChild(MX.langToggle(true));
+      bar.appendChild(btn(MX.t('儲存／分享'), 'export', openExport));
       return;
     }
     bar.appendChild(btn(MX.t('撤銷'), 'undo', undo));
-    bar.appendChild(btn(MX.t('清頁'), 'clear', clearPage));
     if (S.cfg.mode === 'recall') bar.appendChild(btn(MX.t('提示'), 'hint', hint));
     bar.appendChild(btn(MX.t('筆順'), 'stroke', strokeButton));
-    bar.appendChild(btn(MX.t('刷新'), 'refresh', function () { refresh(); }));
-    bar.appendChild(nav(MX.t('匯出'), 'export', function () { openExport(); }, 'dl'));
-    if (notes) bar.appendChild(btn(MX.t('解說'), 'notes', openNotes));
-    bar.appendChild(btn(MX.t('設定'), 'settings', openSettings));
-    bar.appendChild(MX.langToggle(true));
+    if (settings().screenType === 'eink' && S.cfg.mode !== 'recall') bar.appendChild(btn(MX.t('刷新'), 'refresh', function () { refresh(); }));
+    bar.appendChild(btn(MX.t('更多'), 'settings', openMore));
   }
   function openNotes() {
     if (!S) return;
     flush();
-    location.hash = MX.Screens.hash('notes', S.copy.textId, Model.sid(S.copy), 'copy=' + S.copy.id);
+    MX.nav.go(MX.Screens.hash('notes', S.copy.textId, Model.sid(S.copy), 'copy=' + S.copy.id));
   }
   // 對照模式: a strip beside (landscape) / below (portrait, above the edge margin) the stage with the 要旨 and glossary of this section. It exists only when the setting is on
   // and the section has notes; the stage gets what is left (the cells are laid out in the stage only).
@@ -529,8 +575,7 @@
   }
   // a band that is a short row (portrait, under 240 px) gets the compact 更多 row: 44 px instead of 56 (css .pbai.compact)
   function baiCompact(el, land, px) { el.classList.toggle('compact', !land && px < 240); }
-  function baiChanged() { S.baiFail = false; S.copy.pos = stayPos(); layout(); }
-
+  
   function layout() {
     if (!S) return;
     if (S.phone !== MX.Device.isPhone()) {      // the layout mode flipped (版面 setting, window resized across 520 px): rebuild the view in the other layout
@@ -586,6 +631,7 @@
     S.bgx.setTransform(S.bdpr, 0, 0, S.bdpr, 0, 0);
     S.inkx.setTransform(S.kx, 0, 0, S.ky, 0, 0);
     S.pageIdx = pageOf(S.copy.pos || 0);
+    S.vp = viewport();
     renderPage();
   }
 
@@ -640,18 +686,14 @@
     }
   }
   function updateUi() {
-    S.counter.textContent = (S.pageIdx + 1) + ' / ' + S.pages.length;
-    S.btnPrev.disabled = S.pageIdx <= 0;
-    S.btnNext.disabled = S.pageIdx >= S.pages.length - 1;
+    setText(S.counter, (S.pageIdx + 1) + ' / ' + S.pages.length);
+    setOff(S.btnPrev, S.pageIdx <= 0);
+    syncNext();
     if (S.phone) {
-      var last = S.pageIdx >= S.pages.length - 1, fin = last && !S.readOnly && !S.copy.completedAt && S.copy.total > 0 && S.copy.filled >= S.copy.total;
-      S.btnNext.disabled = last && !fin;
-      S.btnNext.setAttribute('data-act', fin ? 'finish' : 'next');
-      S.nextWord = fin ? MX.t('完成') : MX.t('下一字');
-      if (!S.pend) S.nextLabel.textContent = S.nextWord;
-      S.progBar.setAttribute('aria-valuemax', String(S.pages.length)); S.progBar.setAttribute('aria-valuenow', String(S.pageIdx + 1)); S.progBar.setAttribute('aria-valuetext', S.counter.textContent);
-      S.progress.style.width = (100 * (S.pageIdx + 1) / Math.max(1, S.pages.length)) + '%';
-      S.root.setAttribute('data-cell', S.pages[S.pageIdx][0]);
+      setAttr(S.progBar, 'aria-valuemax', S.pages.length); setAttr(S.progBar, 'aria-valuenow', S.pageIdx + 1); setAttr(S.progBar, 'aria-valuetext', S.counter.textContent);
+      var w = (100 * (S.pageIdx + 1) / Math.max(1, S.pages.length)) + '%';
+      if (S.progress.getAttribute('data-w') !== w) { S.progress.setAttribute('data-w', w); S.progress.style.width = w; }
+      setAttr(S.root, 'data-cell', S.pages[S.pageIdx][0]);
       fillCtx();
     }
   }
@@ -669,7 +711,7 @@
   }
   function goRel(d) { if (S) go(S.pageIdx + d); }
   function onKey(e) {
-    if (!S || document.querySelector('.modal-bg')) return;
+    if (!S || MX.dialogOpen()) return;       // no writing shortcut (撤銷, page turn) works behind a dialog, sheet or full-screen page
     var k = e.key, c = e.keyCode, d = 0, vert = S.cfg.dir === 'v';
     if (k === 'Escape' && S.chooser) { closeChooser(); return; }
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (k === 'z' || k === 'Z') && !S.readOnly && !(e.target.closest && e.target.closest('input,textarea'))) { e.preventDefault(); undo(); return; }      // ⌘Z / Ctrl+Z
@@ -762,23 +804,23 @@
     return Date.now() - S.lastPen > 1500;   // palm rejection while a pen is around
   }
   function onDown(e) {
-    if (!S || S.readOnly) return;
-    var isPen = e.pointerType === 'pen';
-    if (isPen) { S.lastPen = Date.now(); S.penSeen = true; }
+    if (!S || S.readOnly || S.clearing) return;
+    var isPen = e.pointerType === 'pen', trial = false;
+    if (isPen) { penArrived(); hideNext(); }       // any pen contact, also beside the cells
     if (S.active !== null) {
+      // phone, a second finger down with the first, before it has moved: perhaps a pinch or a slip, perhaps a palm landing beside a real stroke. The first goes on; when it is
+      // lifted it is dropped only if the second (not a broad contact) travelled too, or neither wrote anything (finish).
+      if (S.phone && e.pointerType === 'touch' && S.activeType === 'touch' && S.stroke && !S.stroke.other && e.timeStamp - S.downAt < 150 && S.stroke.moved < 10 &&
+          Math.max(e.width || 0, e.height || 0) <= 60) { S.stroke.other = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; return; }
       // a new pointer while one is down: ignore (palm / second finger), unless the pen arrives or the old pointer went silent (lost pointerup). A touch NEVER cancels a pen stroke
       // (a pen held still for a moment is not "silent"; only a pen that has sent nothing for 8 s is treated as lost)
       if (!isPen && Date.now() - S.lastEv < (S.activeType === 'pen' ? 8000 : 1500)) return;
-      finish(true);
+      finish(isPen);       // only a pen coming down takes a touch stroke away; one that merely went silent (held still, then a palm) is kept
     }
+    flushCells();       // a name typed a moment ago: the cells are where they will be before the stroke is given to one
     if (!allowed(e)) {
-      var inp = MX.Device.input(settings());
-      if (!isPen && !S.penSeen && !settings().touchPrompted && (inp.auto ? !S.phone : (inp.mode === 'pen' && e.pointerType === 'touch' && Math.max(e.width || 0, e.height || 0) <= 45))) {
-        // with 雙擊看筆順 on, a plain tap must not pop the banner up over the cells (it would eat the second tap): the banner waits until the touch moves
-        // 自動 on the tablet layout: the first finger touch asks once whether the pen reports as touch (顯示 可允許手指). 觸控筆 chosen: only a finger that keeps trying (2 attempts) gets the one-time hint.
-        if (tapEnabled()) S.promptFor = { id: e.pointerId, x: e.clientX, y: e.clientY }; else touchAttempt();
-      }
-      return;
+      if (!trialAllowed(e)) { refusedTouch(e); return; }
+      trial = true;
     }
     if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 5) return;
     S.rect = S.ink.getBoundingClientRect();
@@ -801,7 +843,8 @@
     }
     var o = slotOrigin(S.slotOf[idx]);
     S.cap.reset();
-    S.stroke = { idx: idx, cx: o.x, cy: o.y, fed: 0, style: inkStyle() };
+    S.stroke = { idx: idx, cx: o.x, cy: o.y, fed: 0, style: inkStyle(), trial: trial, x0: e.clientX, y0: e.clientY, moved: 0 };
+    S.downAt = e.timeStamp;
     // finger / mouse: no real pressure -> width from the writing speed (touch always; a mouse only in the phone layout, where it stands in for a finger)
     if (e.pointerType === 'touch' || e.pointerType === 'mouse') { var sty = S.stroke.style; S.cap.synth = function (n) { return Ink.rawFor(sty, n); }; }
     S.stroke.map = mapFor(S.stroke);
@@ -809,12 +852,17 @@
     S.cap.take(e, S.stroke.map);
     feed();
   }
+  function trackOther(e) {
+    var o = S.stroke && S.stroke.other;
+    if (o && e.pointerId === o.id) o.moved = Math.max(o.moved, Math.hypot(e.clientX - o.x, e.clientY - o.y));
+  }
   function onMove(e) {
     if (!S) return;
-    if (e.pointerType === 'pen') { S.lastPen = Date.now(); S.penSeen = true; }
-    if (S.promptFor && e.pointerId === S.promptFor.id && Math.hypot(e.clientX - S.promptFor.x, e.clientY - S.promptFor.y) > 10) { S.promptFor = null; if (!settings().touchPrompted) touchAttempt(); }
+    trackOther(e);
+    if (S.promptFor && e.pointerId === S.promptFor.id && Math.hypot(e.clientX - S.promptFor.x, e.clientY - S.promptFor.y) > 10) { S.promptFor = null; countRefused(); }
     if (S.active === null || e.pointerId !== S.active) return;
     S.lastEv = Date.now();
+    if (S.stroke) S.stroke.moved = Math.max(S.stroke.moved, Math.hypot(e.clientX - S.stroke.x0, e.clientY - S.stroke.y0));
     tickTime(false);
     var evs = Ink.Sampler.events(e), i;
     if (S.erasing) {
@@ -824,9 +872,11 @@
     if (S.cap.take(e, S.stroke.map)) feed();
   }
   function onUp(e) {
+    if (S && e.type === 'pointerup') trackOther(e);
     if (S && S.promptFor && e.pointerId === S.promptFor.id) S.promptFor = null;
     if (!S || S.active === null || e.pointerId !== S.active) return;
     if (e.type === 'pointerup' && S.stroke) {
+      S.stroke.moved = Math.max(S.stroke.moved, Math.hypot(e.clientX - S.stroke.x0, e.clientY - S.stroke.y0));
       tickTime(false);
       S.cap.end(e, S.stroke.map);       // the final position is always kept: pen-up flushes the stroke to where the pen really stopped
       feed();
@@ -839,7 +889,7 @@
     S.active = null; S.activeType = null;
     if (wasErase) {
       S.erasing = null;
-      if (wasErase.items.length) { pushOp({ k: 'del', items: wasErase.items }); scheduleSave(); afterChange(); }
+      if (wasErase.items.length) { pushOp(signed({ k: 'del', items: wasErase.items })); scheduleSave(); afterChange(); }
       return;
     }
     var st = S.stroke;
@@ -848,17 +898,26 @@
     var pts = S.cap.pts.slice();      // flat samples [x, y, p, tx, ty, t, ...] (absolute, integers)
     if (!pts.length) return;
     if (cancelled && wasType !== 'pen') { repaintRect(strokeRect(st, pts)); return; }   // a pen took over from a touch/palm stroke: drop it
+    if (st.other && (st.other.moved >= 24 || st.moved < 10)) { repaintRect(strokeRect(st, pts)); return; }       // two fingers: a pinch or a two-finger tap, not writing
+    if (st.trial && st.moved < 10) { repaintRect(strokeRect(st, pts)); return; }        // a trial finger that did not move: a tap, perhaps the first of the double tap for 筆順
     var arr = S.copy.ink[KY(st.idx)] || (S.copy.ink[KY(st.idx)] = []);
     arr.push(pts);
+    var key = String(KY(st.idx));
     // pen-up polish: re-render just this stroke's bounding box from the stored samples (clean taper, full-lookahead smoothing); never the page
     repaintRect(strokeRect(st, pts));
     // learn the pen's pressure floor and working range (settings.pressFloor / pressLo / pressHi) only now: the stroke on screen was drawn with the old values,
     // so the repaint above gives the same pixels (a later full redraw uses the updated range)
     if (wasType === 'pen' && S.cap.pressureSeen && settings().pressure !== 'off' && pts.length >= 24 && Ink.learn(settings(), S.cap.minP, pts)) Model.saveSettings();
-    pushOp({ k: 'add', cell: st.idx, stroke: pts });
+    var op = { k: 'add', key: KY(st.idx), stroke: pts };
+    pushOp(op);
     dirty(st.idx);
     scheduleSave();
     afterChange();
+    // written is written: the first stroke fixes this copy's pen, the first one in a 落款 cell its signature (the 迴向給 cells s500.. have copy.ded). The save
+    // already scheduled stores them, ink first.
+    Model.freezePen(S.copy);
+    if (key.charAt(0) === 's' && +key.slice(1) < MX.Closing.DED_KEY) Model.freezeSig(S.copy);
+    if (st.trial && !penKnown()) { hideNext(); showBanner(true); return; }
     armNext();
   }
   // ---- region repaint: clear a rectangle of the ink canvas and repaint the strokes that reach into it (no full-page redraw)
@@ -880,11 +939,17 @@
     return Ink.repaintRegion(S.inkx, S.kx, S.ky, rect, items, inkStyle(), S.kx);
   }
   function pushOp(op) { S.ops.push(op); if (S.ops.length > 400) S.ops.shift(); }
+  // after the ink changed: counts, the 白話 mark, the next button. Nothing here completes a copy (only the 完成 button does).
   function afterChange() {
+    var before = S.copy.filled;
     Model.recount(S.copy, S.cells);
     scheduleBai();
-    if (S.phone) { updateUi(); return; }       // phone: completion waits for the idle delay (armFlip) or the 完成 button
-    if (!S.copy.completedAt && S.copy.total > 0 && S.copy.filled >= S.copy.total) complete();
+    updateUi();
+    var c = S.copy;
+    if (!c.completedAt && !S.allToast && c.total > 0 && c.filled >= c.total && before < c.total && S.pageIdx < S.pages.length - 1) {
+      S.allToast = true;
+      MX.toast(MX.t('全部寫好了，到最後一頁按「完成」。'), 4000);
+    }
   }
 
   // ------------------------------------------------------------------ erasing
@@ -913,7 +978,7 @@
       if (x < o.x - g.cell * 0.3 || x > o.x + g.cell * 1.3 || y < o.y - g.cell * 0.3 || y > o.y + g.cell * 1.3) continue;
       for (var i = strokes.length - 1; i >= 0; i--) {
         if (strokeHit(strokes[i], o.x, o.y, g.cell / 1000, x, y, r)) {
-          S.erasing.items.push({ cell: idx, index: i, stroke: strokes[i] });
+          S.erasing.items.push({ key: KY(idx), index: i, stroke: strokes[i] });
           removed = Ink.union(removed, Ink.bounds(strokes[i], o.x, o.y, g.cell / 1000, style, S.kx));
           strokes.splice(i, 1);
           dirty(idx);
@@ -924,67 +989,288 @@
   }
 
   // ------------------------------------------------------------------ toolbar actions
-  function pageHas(idx) { return S.slotOf[idx] !== undefined; }
-  function undo() {
-    if (!S || S.active !== null) return;
-    var i, op, k;
-    for (i = S.ops.length - 1; i >= 0; i--) {
-      op = S.ops[i];
-      var ok = op.k === 'add' ? pageHas(op.cell) : op.items.every(function (it) { return pageHas(it.cell); });
-      if (!ok) continue;
-      S.ops.splice(i, 1);
-      S.focus = op.k === 'add' ? op.cell : op.items[0].cell;        // the writer is back at the cell the undone stroke was in (the 白話 band marks its sentence)
-      if (op.k === 'add') {
-        var arr = S.copy.ink[KY(op.cell)] || [], at = arr.indexOf(op.stroke);
-        if (at < 0) { i = S.ops.length; continue; }
-        arr.splice(at, 1);
-        dirty(op.cell);
-      } else {
-        for (k = op.items.length - 1; k >= 0; k--) {
-          var it = op.items[k], a = S.copy.ink[KY(it.cell)] || (S.copy.ink[KY(it.cell)] = []);
-          a.splice(Math.min(it.index, a.length), 0, it.stroke);
-          dirty(it.cell);
-        }
-      }
-      return undone();
-    }
-    // fallback after a reload: drop the last stroke of the focus cell / last inked cell on this page
-    var page = S.pages[S.pageIdx], target = -1;
-    if (S.focus >= 0 && pageHas(S.focus) && (S.copy.ink[KY(S.focus)] || []).length) target = S.focus;
-    else for (k = page.length - 1; k >= 0; k--) if (page[k] >= 0 && (S.copy.ink[KY(page[k])] || []).length) { target = page[k]; break; }
-    if (target < 0) { MX.toast(MX.t('沒有可撤銷的筆畫')); return; }
-    S.copy.ink[KY(target)].pop();
-    dirty(target);
-    undone();
+  // position in S.cells of an ink key, -1 when the cell is not there now (title or 落款 switched off)
+  function posOf(key) {
+    for (var i = 0; i < S.cells.length; i++) if (KY(i) === key) return i;
+    return -1;
   }
-  function undone() {
+  function opKeys(op) {
+    return op.k === 'add' ? [op.key] : (op.k === 'del' ? op.items.map(function (it) { return it.key; }) : Object.keys(op.layer.cells));
+  }
+  // grow `rect` by the ink of strokes drawn in the cell at position `pos` (nothing when that cell is not on this page)
+  function grow(rect, pos, strokes) {
+    if (S.slotOf[pos] === undefined) return rect;
+    var o = slotOrigin(S.slotOf[pos]), style = inkStyle();
+    for (var i = 0; i < strokes.length; i++) rect = Ink.union(rect, Ink.bounds(strokes[i], o.x, o.y, S.g.cell / 1000, style, S.kx));
+    return rect;
+  }
+  // ---- what the signature cells say. An operation that takes ink out of them (清除, the eraser) or puts it back (還原) keeps copy.sig / copy.ded with it, so that the ink never
+  // returns under other characters.
+  function signed(op) {
+    opKeys(op).forEach(function (k) {
+      var g = Model.signGroup(k);
+      if (g === 'sig') op.sig = S.copy.sig; else if (g === 'ded') op.ded = S.copy.ded || null;
+    });
+    return op;
+  }
+  function signNow(g) { return g === 'sig' ? MX.Closing.sigFor(S.copy) : (S.copy.ded || null); }
+  // the keys of the cells the copy would have under {sig, ded} (a value left undefined: as now)
+  function keysUnder(v) {
+    var c = {}, o = {};
+    Object.keys(S.copy).forEach(function (k) { c[k] = S.copy[k]; });
+    if (v.sig !== undefined) c.sig = v.sig;
+    if (v.ded !== undefined) c.ded = v.ded;
+    Layout.cellsFor(S.text, c).forEach(function (x) { o[x.key] = 1; });
+    return o;
+  }
+  // make the copy's 署名 / 迴向 those of {sig, ded}; true (cells rebuilt) when their characters change
+  function useSign(v) {
+    var changed = false;
+    if (v.sig !== undefined && !Model.sameSign('sig', v.sig, signNow('sig'))) { S.copy.sig = v.sig; changed = true; }
+    if (v.ded !== undefined && !Model.sameSign('ded', v.ded, signNow('ded'))) { S.copy.ded = v.ded; S.copy.dedOwn = 1; changed = true; }
+    if (changed) rebuildCells();
+    return changed;
+  }
+  // 撤銷: the last operation of this visit, whatever its page: go there first, then take it back. Only the area of the strokes that changed is painted again.
+  function undo() {
+    if (!S || S.active !== null || S.clearing) return;
+    hideNext();
+    flushCells();
+    var i, op = null, pos, keys, at = -1, changed = false;
+    for (i = S.ops.length - 1; i >= 0 && !op; i--) {
+      var o = S.ops[i];
+      if (o.k === 'add' && (S.copy.ink[o.key] || []).indexOf(o.stroke) < 0) { S.ops.splice(i, 1); continue; }       // that stroke is gone already
+      keys = o.k === 'del' ? keysUnder(o) : null;
+      if (opKeys(o).every(function (k) { return keys ? keys[k] : posOf(k) >= 0; })) { op = o; at = i; }
+    }
+    if (!op) { undoStored(); return; }
+    if (op.k === 'del') {
+      // signature ink written since under other characters: the two cannot share the cells
+      var ink = Model.signInk(S.copy);
+      if ((ink.sig && op.sig !== undefined && !Model.sameSign('sig', op.sig, signNow('sig'))) || (ink.ded && op.ded !== undefined && !Model.sameSign('ded', op.ded, signNow('ded')))) {
+        MX.toast(MX.t('落款已另外寫了字，原先的字跡放不回去；清除那些格子後可再按「撤銷」。'), 4000);
+        return;
+      }
+    }
+    S.ops.splice(at, 1);
+    if (op.k === 'del') changed = useSign(op);
+    pos = posOf(opKeys(op)[0]);
+    if (pos >= 0 && S.slotOf[pos] === undefined) go(pageOf(pos));
+    S.focus = pos;        // the writer is back at the cell the undone stroke was in (the 白話 band marks its sentence)
+    var rect = null, arr;
+    if (op.k === 'add') {
+      arr = S.copy.ink[op.key];
+      rect = grow(rect, pos, [op.stroke]);
+      arr.splice(arr.indexOf(op.stroke), 1);
+      dirty(pos);
+    } else if (op.k === 'del') {
+      for (i = op.items.length - 1; i >= 0; i--) {       // the reverse of the order they were taken out in
+        var it = op.items[i], p = posOf(it.key);
+        arr = S.copy.ink[it.key] || (S.copy.ink[it.key] = []);
+        arr.splice(Math.min(it.index, arr.length), 0, it.stroke);
+        rect = grow(rect, p, [it.stroke]);
+        dirty(p);
+      }
+      if (op.cleared) forgetRestored();
+    } else {       // 'restore': put the record back, empty those cells again, give the copy the 署名 / 迴向 it had
+      Store.set(clearedKey(), Model.stackCleared(op.layer, clearedRecord()));
+      Object.keys(op.layer.cells).forEach(function (k) {
+        var q = posOf(k);
+        rect = grow(rect, q, S.copy.ink[k] || []);
+        S.copy.ink[k] = op.swap ? JSON.parse(op.swap[k]).map(Ink.decode).filter(Boolean) : [];
+        Model.markDirty(S.copy, k);
+      });
+      changed = useSign(op.was);
+      if (op.swap) { notePut(Object.keys(op.layer.cells)); forgetRestored(); }
+      op.dels.forEach(function (d) { d.op.items = d.items; if (S.ops.indexOf(d.op) < 0) S.ops.splice(Math.min(d.at, S.ops.length), 0, d.op); });
+    }
+    undone(changed ? null : rect);
+    if (changed) { redrawInk(); MX.toast(MX.t('署名與迴向已改回清除時的樣子。'), 4000); }
+  }
+  // nothing of this visit left (e.g. after a reload): the last stroke of the focus cell, else of the last written cell on this page
+  function undoStored() {
+    var page = S.pages[S.pageIdx], target = -1, k;
+    if (S.focus >= 0 && S.slotOf[S.focus] !== undefined && !isEmpty(S.focus)) target = S.focus;
+    else for (k = page.length - 1; k >= 0; k--) if (page[k] >= 0 && !isEmpty(page[k])) { target = page[k]; break; }
+    if (target < 0) { MX.toast(MX.t('沒有可撤銷的筆畫')); return; }
+    var rect = grow(null, target, [S.copy.ink[KY(target)].pop()]);
+    dirty(target);
+    undone(rect);
+  }
+  function undone(rect) {
     Model.recount(S.copy, S.cells);
-    redrawInk(); scheduleSave(); hideNext(); scheduleBai();
-    if (S.phone) updateUi();
+    if (rect) repaintRect(rect);
+    scheduleSave(); scheduleBai(); updateUi();
+  }
+
+  // ---- 清除 and 還原清除的字. What 清除 takes away is first written to sys:cleared:<copyId> (this device only; its form: Model.stackCleared), so that it can be brought back after
+  // leaving or restarting. An entry leaves the record only once its cell is stored again.
+  function clearedKey() { return 'sys:cleared:' + S.copy.id; }
+  function clearedRecord() { return Store.get(clearedKey()) || null; }
+  function setCleared(rec) { if (rec) Store.set(clearedKey(), rec); else Store.del(clearedKey()); }
+  // what 還原 last put into each cell {key: stored strokes as JSON}: while a cell still holds exactly that and another writing of it waits, 還原 changes the two over
+  function putKey() { return 'sys:put:' + S.copy.id; }
+  function inkJson(k) { return JSON.stringify((S.copy.ink[k] || []).map(Ink.encode)); }
+  function notePut(keys) {
+    var m = {}, old = Store.get(putKey()) || {};
+    Object.keys(old).forEach(function (k) { m[k] = old[k]; });
+    keys.forEach(function (k) { m[k] = inkJson(k); });
+    Store.set(putKey(), m);
+  }
+  // What 還原 can bring back now: a cell the copy has, still empty, whose signature characters are (or can again be) those it was written under. -> {cells: {key: strokes}, sig, ded, n,
+  // left: entries of the record that stay there, swap: {key: what the cell holds now} when instead of filling empty cells it changes writings over}
+  function restorePlan() {
+    var out = { cells: {}, sig: undefined, ded: undefined, n: 0, left: 0 }, inked = Model.signInk(S.copy), cur = { sig: signNow('sig'), ded: signNow('ded') }, layers = Model.clearedLayers(clearedRecord()), seen = {};
+    layers.forEach(function (l) {
+      var under = {}, take = {};
+      Object.keys(l.cells).forEach(function (k) {
+        var g = Model.signGroup(k);
+        if (out.cells[k] || (S.copy.ink[k] || []).length) return;
+        if (g && inked[g] && !Model.sameSign(g, l[g], cur[g])) return;
+        if (g && !inked[g] && l[g] !== undefined) under[g] = l[g];
+        take[k] = g;
+      });
+      var there = keysUnder({ sig: under.sig !== undefined ? under.sig : out.sig, ded: under.ded !== undefined ? under.ded : out.ded });
+      Object.keys(take).forEach(function (k) {
+        var g = take[k];
+        if (!there[k]) return;       // the 落款 or 標題 is switched off: it stays in the record
+        out.cells[k] = l.cells[k];
+        out.n++;
+        if (g) { inked[g] = true; if (under[g] !== undefined) { out[g] = under[g]; cur[g] = under[g]; } }
+      });
+    });
+    // nothing empty to fill: a cell that holds what 還原 put there, with another writing of it waiting (the next older one), can change them over
+    var put = Store.get(putKey()) || {}, swap = {}, nSwap = 0, sw = {}, there = keysUnder(cur);
+    Object.keys(put).forEach(function (k) {
+      var g = Model.signGroup(k), now;
+      if (!there[k] || !(S.copy.ink[k] || []).length || (now = inkJson(k)) !== put[k]) return;
+      layers.some(function (l) {
+        if (!l.cells[k] || JSON.stringify(l.cells[k]) === now || (g && !Model.sameSign(g, l[g], cur[g]))) return false;
+        sw[k] = l.cells[k]; swap[k] = now; nSwap++;
+        return true;
+      });
+    });
+    out.swappable = nSwap;
+    if (!out.n && nSwap) { out.cells = sw; out.swap = swap; out.n = nSwap; }
+    layers.forEach(function (l) { Object.keys(l.cells).forEach(function (k) {
+      var was = JSON.stringify(l.cells[k]);
+      if (out.cells[k] !== l.cells[k] && inkJson(k) !== was) seen[k + was] = 1;       // (the very writing already there is not waiting)
+    }); });
+    out.left = Object.keys(seen).length;
+    return out;
+  }
+  // drop from the record what is in its cell again, after that ink is stored
+  function forgetRestored() {
+    var s = S, copy = S.copy, key = clearedKey(), errs = Store.writeErrors();
+    clearTimeout(s.timers.save);
+    Model.flush(copy);
+    Store.idle().then(function () {
+      var rec = Store.get(key);
+      if (!rec || Store.writeErrors() !== errs) return;
+      var layers = Model.clearedLayers(rec).map(function (l) {
+        var cells = {};
+        Object.keys(l.cells).forEach(function (k) { if (JSON.stringify((copy.ink[k] || []).map(Ink.encode)) !== JSON.stringify(l.cells[k])) cells[k] = l.cells[k]; });
+        return { at: l.at, cells: cells, sig: l.sig, ded: l.ded };
+      });
+      var next = Model.chainLayers(layers);
+      if (next) Store.set(key, next); else Store.del(key);
+    });
+  }
+  // false = not kept: the store refused it, or gave no answer within CLEAR_WAIT (the pen must not stay locked)
+  var CLEAR_WAIT = 3000;
+  function saveRecord(rec) {
+    return new Promise(function (res) {
+      var t = setTimeout(function () { res(false); }, CLEAR_WAIT);
+      Store.set(clearedKey(), rec, { done: function (ok) { clearTimeout(t); res(ok); } });
+    });
   }
   async function clearPage() {
-    if (!S || S.active !== null) return;
-    var page = S.pages[S.pageIdx], items = [];
+    if (!S || S.active !== null || S.clearing) return;
+    var s = S, page = S.pages[S.pageIdx], items = [];
     page.forEach(function (idx) {
       if (idx < 0) return;
-      (S.copy.ink[KY(idx)] || []).forEach(function (st, i) { items.push({ cell: idx, index: i, stroke: st }); });
+      var arr = S.copy.ink[KY(idx)] || [];
+      for (var i = arr.length - 1; i >= 0; i--) items.push({ key: KY(idx), index: i, stroke: arr[i] });       // last stroke first: undo puts them back first stroke first
     });
     if (!items.length) { MX.toast(S.phone ? MX.t('這個字還沒有字跡') : MX.t('此頁沒有字跡')); return; }
-    var ok = S.phone ? true : await MX.confirm(MX.t('清除此頁所有字跡？（可用「撤銷」還原）'), MX.t('清除'), MX.t('清頁'));      // phone: one character, 撤銷 brings it back
-    if (!ok || !S) return;
+    var title = S.phone ? MX.t('清除此字') : MX.t('清除此頁');
+    var ok = await MX.confirm(S.phone ? MX.t('清除這個字的字跡？清除後可以還原。') : MX.t('清除此頁所有字跡？清除後可以還原。'), title, title);
+    if (!ok || S !== s || S.clearing) return;
+    var op = signed({ k: 'del', items: items, cleared: true }), layer = { cells: {}, sig: op.sig, ded: op.ded }, prev = clearedRecord();
+    page.forEach(function (idx) { if (idx >= 0 && !isEmpty(idx)) layer.cells[KY(idx)] = S.copy.ink[KY(idx)].map(Ink.encode); });
+    // first the copy of the writing, stored for certain; only then does the writing go
+    S.clearing = true;
+    var kept = await saveRecord(Model.stackCleared(layer, prev));
+    if (S !== s) return;
+    S.clearing = false;
+    if (!kept) {
+      ok = await MX.confirm(MX.t('沒能存下「還原清除的字」要用的副本（儲存空間不足？）。仍要清除嗎？清除後只能在離開書寫畫面之前按「撤銷」取回。'), title, title);
+      if (S !== s) return;
+      if (!ok) { setCleared(prev); return; }
+    }
     page.forEach(function (idx) {
-      if (idx >= 0 && S.copy.ink[KY(idx)] && S.copy.ink[KY(idx)].length) { S.copy.ink[KY(idx)] = []; dirty(idx); }
+      if (idx >= 0 && !isEmpty(idx)) { S.copy.ink[KY(idx)] = []; dirty(idx); }
     });
-    pushOp({ k: 'del', items: items });
+    pushOp(op);
+    hideNext();
     Model.recount(S.copy, S.cells);
-    redrawInk(); scheduleSave(); hideNext(); scheduleBai();
-    if (S.phone) updateUi();
+    flush();
+    redrawInk(); scheduleBai(); updateUi();
   }
+  // fill the cells that are still empty with what 清除 took from them; what cannot go back stays in the record
+  function restoreCleared() {
+    if (!S || S.active !== null || S.clearing) return;
+    var plan = restorePlan(), keys = Object.keys(plan.cells), rect = null, first = -1, dels = [], said = [];
+    if (!keys.length) return;
+    hideNext();
+    var op = { k: 'restore', layer: { cells: plan.cells, sig: undefined, ded: undefined }, was: { sig: S.copy.sig, ded: S.copy.ded || null }, dels: dels, swap: plan.swap };
+    if (plan.swap) {       // the writings that leave their cells go to the bottom of the record first, stored before the cells change
+      var out = { at: Date.now(), cells: {}, sig: signNow('sig'), ded: signNow('ded') };
+      keys.forEach(function (k) { out.cells[k] = JSON.parse(plan.swap[k]); });
+      setCleared(Model.chainLayers(Model.clearedLayers(clearedRecord()).concat([out])));
+    }
+    var changed = useSign(plan);
+    keys.forEach(function (k) {
+      var p = posOf(k), g = Model.signGroup(k);
+      if (g) op.layer[g] = signNow(g);
+      if (p >= 0 && (first < 0 || p < first)) first = p;
+    });
+    if (first >= 0 && S.slotOf[first] === undefined) go(pageOf(first));
+    keys.forEach(function (k) {
+      var p = posOf(k);
+      S.copy.ink[k] = plan.cells[k].map(Ink.decode).filter(Boolean);
+      Model.markDirty(S.copy, k);
+      if (p >= 0) rect = grow(rect, p, S.copy.ink[k]);
+    });
+    // the cells brought back leave this visit's clears: no second copy of the strokes through 撤銷
+    S.ops.slice().forEach(function (o) {
+      if (o.k !== 'del' || !o.cleared) return;
+      var rest = o.items.filter(function (it) { return plan.swap || !plan.cells[it.key]; });
+      if (rest.length === o.items.length) return;
+      dels.push({ op: o, items: o.items, at: S.ops.indexOf(o) });
+      o.items = rest;
+      if (!rest.length) S.ops.splice(S.ops.indexOf(o), 1);
+    });
+    dels.reverse();
+    pushOp(op);
+    Model.recount(S.copy, S.cells);
+    notePut(keys);
+    forgetRestored();
+    if (changed) redrawInk(); else if (rect) repaintRect(rect);
+    scheduleBai(); updateUi();
+    if (plan.swap) said.push(MX.t('已換成較早的字跡；再按一次「還原」可換回來。'));
+    else if (plan.left) said.push(MX.t('已還原 {n} 字；另有 {m} 字現在放不回去（格子裡另有字跡、落款已改寫或已關閉），原先的字跡仍保存著。', { n: plan.n, m: plan.left }));
+    if (!plan.swap && restorePlan().swappable) said.push(MX.t('再按一次「還原」可換成較早的字跡。'));
+    if (changed) said.push(MX.t('署名與迴向已改回清除時的樣子。'));
+    if (said.length) MX.toast(said.join(MX.I18n.sep()), 5000);
+  }
+  // 提示 (默): the character written last (phone: the one on the screen) while it lacks strokes, else the first empty one of the page
   function hint() {
     if (!S || S.cfg.mode !== 'recall') return;
-    var page = S.pages[S.pageIdx], t = -1, i;
-    for (i = 0; i < page.length; i++) if (page[i] >= 0 && !(S.copy.ink[KY(page[i])] || []).length) { t = page[i]; break; }
-    if (t < 0) t = S.focus;
+    var page = S.pages[S.pageIdx], f = S.phone ? page[0] : (S.focus >= 0 && S.slotOf[S.focus] !== undefined ? S.focus : -1), t = -1, n, i;
+    if (f >= 0 && !isEmpty(f)) { n = MX.Strokes.count(S.cells[f].ch); if (!n || S.copy.ink[KY(f)].length < n) t = f; }
+    for (i = 0; t < 0 && i < page.length; i++) if (page[i] >= 0 && isEmpty(page[i])) t = page[i];
+    if (t < 0) t = f;
     if (t < 0) return;
     S.hint = t;
     drawBg(true);
@@ -1000,13 +1286,11 @@
     });
   }
 
-  // ------------------------------------------------------------------ auto-advance, touch prompt
+  // ------------------------------------------------------------------ automatic turning
   function hideNext() {
     if (!S) return;
     clearTimeout(S.timers.next);
     clearPending();
-    if (S.nextBtn && S.nextBtn.parentNode) S.nextBtn.parentNode.removeChild(S.nextBtn);
-    S.nextBtn = null;
   }
   // Page complete = every cell of the page has ink.
   function pageFull(page) {
@@ -1014,66 +1298,82 @@
     for (var i = 0; i < page.length; i++) {
       if (page[i] < 0) continue;
       n++;
-      if (!(S.copy.ink[KY(page[i])] || []).length) return false;
+      if (isEmpty(page[i])) return false;
     }
     return n > 0;
   }
-  // Called after a stroke: if the page is now full, turn to the next page after the idle delay (one instant step, no animation).
-  // Any new pen-down (hideNext), page change, undo or clear cancels it. Never from the last page; only after writing on this page.
-  function armFlip() {
-    clearTimeout(S.timers.next);
-    var st = settings();
-    if (S.readOnly) return false;
-    // phone: the copy is complete when every character has ink; that is announced after the same idle delay as a page turn (never at the first stroke of the last character)
-    var phoneOn = S.phone && autoOn();       // phone: its own 自動下一字 (the pill); the tablet's 自動翻頁 is a separate setting
-    var allDone = function () { return phoneOn && !S.copy.completedAt && S.copy.total > 0 && S.copy.filled >= S.copy.total; };
-    var flips = function () { return (S.phone ? phoneOn : st.autoFlip) && S.pageIdx < S.pages.length - 1 && pageFull(S.pages[S.pageIdx]); };
-    if (!allDone() && !flips()) return false;
-    var seq = S.token, ms = delayMs();
-    if (S.phone) showPending(ms, allDone() ? 'finish' : 'next');
+  // How long after this stroke the page may turn, in units of the set wait, judged by the character written last: all its strokes there = 1; two thirds of them or more (strokes joined,
+  // 行書) = 3; fewer, or a character without stroke data = 0, never. So a timer does not leave a half-written character.
+  function turnFactor() {
+    var f = S.focus;
+    if (f < 0 || S.slotOf[f] === undefined) return 0;
+    var n = MX.Strokes.count(S.cells[f].ch), k = (S.copy.ink[KY(f)] || []).length;
+    if (!n) return 0;
+    return k >= n ? 1 : (3 * k >= 2 * n ? 3 : 0);
+  }
+  // Called after a stroke: if the page is now full, turn to the next page after the idle delay (one instant step, no animation). The wait counts from the last pen-up.
+  // Any new pen contact (hideNext), page change, undo or clear cancels it. Never from the last page, and it never completes a copy.
+  function armNext() {
+    hideNext();
+    if (S.readOnly || !(S.phone ? autoOn() : settings().autoFlip !== false)) return;       // phone: its own 自動下一字 (the pill); the tablet's 自動翻頁 is a separate setting
+    if (S.pageIdx >= S.pages.length - 1 || !pageFull(S.pages[S.pageIdx])) return;
+    var x = turnFactor(), seq = S.token, ms = delayMs() * x;
+    if (!x) return;
+    if (S.phone) showPending(ms, 'next');
     S.timers.next = setTimeout(function () {
       if (!S || S.token !== seq) return;
-      if (S.active !== null || document.querySelector('.modal-bg')) { clearPending(); return; }
-      if (allDone()) { clearPending(); buzz(); complete(); return; }
-      if (flips()) { buzz(); goRel(1); }       // one page change = one redraw (renderPage); hideNext there clears the countdown
+      if (S.active !== null || MX.dialogOpen()) { clearPending(); return; }
+      buzz(); goRel(1);       // one page change = one redraw (renderPage); hideNext there clears the countdown
     }, ms);
-    return true;
   }
-  function armNext() {
-    if (armFlip()) return;
-    clearTimeout(S.timers.next);
-    if (S.phone) return;      // the buttons are always on the screen
-    if (S.readOnly || settings().autoFlip || !settings().autoNext || S.pageIdx >= S.pages.length - 1) return;
-    var li = lastIdx(S.pages[S.pageIdx]);
-    if (li < 0 || !(S.copy.ink[KY(li)] || []).length) return;
-    var seq = S.token;
-    S.timers.next = setTimeout(function () {
-      if (!S || S.token !== seq || S.active !== null) return;
-      S.nextBtn = MX.btn({ cls: 'nextbtn', act: 'autonext', label: MX.t('下一頁'), icon: S.cfg.dir === 'v' && !S.root.className.match(/land/) ? 'tri-l' : 'tri-r', iconRight: !(S.cfg.dir === 'v' && !S.root.className.match(/land/)), onclick: function () { goRel(1); } });
-      S.nextBtn.style.bottom = (12 + ((S.inset && S.inset.b) || 0)) + 'px';
-      S.stage.appendChild(S.nextBtn);
-    }, 3000);
+
+  // ------------------------------------------------------------------ a finger on a tablet
+  // 書寫工具 自動 on a tablet where no pen has ever been seen: one finger writes at once and a banner asks. What a finger has finished writing is never removed by the app (撤銷 takes it
+  // back): a pen arriving, or 只用筆, only changes what writes from then on. Without an answer the question comes back next time. 觸控筆 chosen: a finger that keeps trying (the third
+  // time) is offered the change, once per visit.
+  function penKnown() {
+    var st = settings();
+    return S.penSeen || !!Store.get('sys:pen') || st.pressN > 0 || st.pressNm > 0 || !!st.pressCal;       // (a learned pressure: a pen wrote here before sys:pen was kept)
   }
-  // A finger touched the cells and did not ink. 自動 on the tablet layout: ask once at the first touch whether the pen reports as touch (and the finger may write). 觸控筆 chosen on purpose:
-  // only a finger that keeps trying (the second attempt) gets a one-time hint that says why nothing is drawn and where to change it. Either way `touchPrompted` makes it a one-time thing.
-  function touchAttempt() {
-    if (!S || settings().touchPrompted) return;
-    if (MX.Device.input(settings()).auto) { showTouchPrompt(); return; }
-    S.refused = (S.refused || 0) + 1;
-    if (S.refused >= 2) showTouchPrompt();
+  function penArrived() {
+    S.lastPen = Date.now();
+    S.penSeen = true;
+    if (!Store.get('sys:pen')) Store.set('sys:pen', 1);
+    if (S.banner) {
+      if (S.banner.getAttribute('data-role') === 'touch-prompt') { MX.Device.setInput(settings(), 'pen'); Model.saveSettings(); }
+      closeBanner();
+    }
   }
-  function showTouchPrompt() {
+  function smallTouch(e) { return e.pointerType === 'touch' && Math.max(e.width || 0, e.height || 0) <= 45; }
+  function trialAllowed(e) {
+    return !S.phone && smallTouch(e) && MX.Device.hasInputChoice() && MX.Device.input(settings()).auto && !penKnown();
+  }
+  function refusedTouch(e) {
+    var inp = MX.Device.input(settings());
+    if (inp.auto || inp.mode !== 'pen' || S.penSeen || S.offered || !smallTouch(e)) return;
+    // with 雙擊看筆順 on, a plain tap counts for nothing (it may be the double tap): the touch counts once it moves
+    if (tapEnabled()) S.promptFor = { id: e.pointerId, x: e.clientX, y: e.clientY }; else countRefused();
+  }
+  function countRefused() {
+    if (S.offered || S.penSeen) return;
+    S.refused++;
+    if (S.refused >= 3) { S.offered = true; showBanner(false); }
+  }
+  // ask = after a finger's trial strokes; otherwise the offer to a finger under 觸控筆
+  function showBanner(ask) {
     if (S.banner) return;
-    var penOnly = !MX.Device.input(settings()).auto;
-    S.banner = h('div', { class: 'banner', 'data-role': penOnly ? 'pen-hint' : 'touch-prompt' }, [
-      h('div', { text: penOnly ? MX.t('目前只用觸控筆書寫，手指不會留下筆跡。可在設定改為手指。') : MX.t('筆似乎以「觸控」回報。是否允許手指或觸控書寫？') }),
+    function answer(fn) {
+      return function () { settings().touchPrompted = true; fn(); Model.saveSettings(); closeBanner(); };
+    }
+    S.banner = h('div', { class: 'banner', 'data-role': ask ? 'touch-prompt' : 'pen-hint', role: 'group' }, [
+      h('div', { text: ask ? MX.t('要用手指寫嗎？') : MX.t('現在只有筆能寫。要改用手指嗎？') }),
       h('div', { class: 'btnrow' }, [
-        h('button', { text: penOnly ? MX.t('改用手指') : MX.t('允許'), 'data-act': 'allow-touch', onclick: function () {
-          MX.Device.setInput(settings(), 'touch'); settings().touchPrompted = true; Model.saveSettings(); closeBanner(); MX.toast(penOnly ? MX.t('已改為手指書寫') : MX.t('已允許觸控書寫'));
-        } }),
-        h('button', { text: penOnly ? MX.t('知道了') : MX.t('不用'), 'data-act': 'deny-touch', onclick: function () {
-          settings().touchPrompted = true; Model.saveSettings(); closeBanner();
-        } })
+        h('button', { type: 'button', text: ask ? MX.t('用手指寫') : MX.t('改用手指'), 'data-act': 'allow-touch', onclick: answer(function () {
+          MX.Device.setInput(settings(), 'touch'); MX.toast(MX.t('已改為手指書寫'));
+        }) }),
+        h('button', { type: 'button', text: ask ? MX.t('只用筆') : MX.t('不用'), 'data-act': 'deny-touch', onclick: answer(function () {
+          if (ask) MX.Device.setInput(settings(), 'pen');
+        }) })
       ])
     ]);
     S.stage.appendChild(S.banner);
@@ -1083,112 +1383,99 @@
   // ------------------------------------------------------------------ sheets
   function cp() { return MX.Export.ctx(S.copy, S.text, S.cells); }
   function openExport() {
-    MX.Export.openSheet(cp());
+    var s = S;
+    MX.Export.openSheet(cp(), { onClose: function () { if (S === s && cellsChanged()) rebuildCells(); } });
   }
   // The cells changed (title / 落款 switched, name or date style edited): rebuild the list. Ink is keyed by cell key, so what was written stays where it was, whatever the
   // template under it now says; totals and progress follow the cells that exist.
-  var rebuildLater = MX.debounce(function () { rebuildCells(); }, 350);
+  var rebuildLater = MX.debounce(function () { flushCells(); }, 350);
+  function flushCells() { if (S && S.stale) rebuildCells(); }
+  // after 儲存作品 (it can name the copy): draw again only if the cells are not what they were
+  function cellsChanged() {
+    var sum = function (cells) { return cells.map(function (c) { return c.key + c.ch; }).join(); };
+    return sum(Layout.cellsFor(S.text, S.copy)) !== sum(S.cells);
+  }
   function rebuildCells() {
     if (!S) return;
+    S.stale = false;
     var keep = S.cells[S.copy.pos] ? S.cells[S.copy.pos].key : null, i;
     S.cells = Layout.cellsFor(S.text, S.copy);
     Model.recount(S.copy, S.cells);
-    S.ops = []; S.focus = -1;
+    S.focus = -1;
     S.copy.pos = 0;
     for (i = 0; i < S.cells.length; i++) if (S.cells[i].key === keep) { S.copy.pos = i; break; }
     Model.saveMeta(S.copy);
     layout();
   }
-  function openSettings() {
+  // 更多: what is not used every few seconds. Buttons first, then this copy's choices, then what holds for every 字帖, then two closed blocks.
+  var SIG_ROWS = ['sign', 'name', 'sigDate', 'sigWord', 'sigDizi', 'sigHui', 'dedTo', 'dedWish'];
+  function openMore() {
     if (!S) return;
-    var api;
-    // The same groups, in the same order, as the settings screen (Form.GROUPS): the sample and the options of each. 這一遍 = the choices of this 字帖; 所有字帖 = app settings.
-    var dedTyped = false;
-    var ctx = {
-      st: settings(), cfg: S.cfg, scope: MX.t('這一遍'), noContent: true, samples: [], boxes: [],
-      onCfg: function (k) {
-        Model.saveMeta(S.copy); Model.saveTextCfg(S.copy.textId, S.cfg);
-        if (k === 'title') { rebuildCells(); return; }
-        S.copy.pos = firstIdx(S.pages[S.pageIdx]);
-        layout();
-      },
-      onSet: function () { Model.saveSettings(); layout(); },
-      custom: { bai: function () { return MX.Bai.has(S.copy.textId) ? MX.Bai.row(baiChanged) : null; }, sign: function () {
-        var sb = MX.Form.signBlock(settings(), S.cfg, S.text.category === 'buddhist', function (k) {
-          if (k === 'sign') { Model.saveMeta(S.copy); Model.saveTextCfg(S.copy.textId, S.cfg); }
-          else if (k === 'dedTo' || k === 'dedWish') Model.saveMeta(S.copy);
-          else Model.saveSettings();
-          if (k === 'name' || k === 'dedTo') rebuildLater(); else rebuildCells();
-        }, {          // 迴向給 belongs to this copy: another name later does not touch the copies already dedicated. A first name also becomes the one new copies begin with.
-          get: function () { return S.copy.ded || null; },
-          set: function (v) {
-            var d = MX.Closing.dedOf(v), st = settings();
-            S.copy.ded = d || undefined;
-            if (d && (!MX.Closing.dedSetting() || dedTyped)) { dedTyped = true; st.dedTo = d.to; st.dedWish = d.wish; Model.saveSettings(); }
-          }
-        });
-        ctx.boxes.push(sb);
-        return sb;
-      } }
-    };
-    // 完成 sticks to the top right of the sheet (no button at the bottom edge); everything applies and is saved at once
-    var head = h('div', { class: 'sheethead' }, [h('h2', { text: MX.t('設定'), class: 'grow' }), h('button', { class: 'on', text: MX.t('完成'), 'data-act': 'done', onclick: function () { api.close(); } })]);
-    var body = [
-      head,
-      h('div', { class: 'btnrow' }, [
-        h('button', { text: MX.t('新抄一遍'), 'data-act': 'newcopy', onclick: function () { api.close(); newCopy(); } })
-      ]),
-      h('div', { class: 'note', 'data-role': 'scope-note', text: MX.t('標「這一遍」的選項只改目前這份字帖；標「所有字帖」的選項套用到全部字帖。') })
-    ];
-    MX.Form.GROUPS.forEach(function (g) {
-      if (g.id === 'data' || g.id === 'about') return;
-      var nodes = MX.Form.groupBody(g, ctx);
-      if (!nodes.length) return;
-      body.push(h('h2', { text: MX.t(g.title), 'data-group': g.id }));
-      nodes.forEach(function (n) { body.push(n); });
-    });
-    api = MX.modal({ body: body });
-    api.el.className += ' sheet';
+    hideNext();
+    var st = settings(), api, body = [], F = MX.Form;
+    function act(id, label, fn) { return h('button', { type: 'button', 'data-act': id, text: label, onclick: function () { api.close(); if (S) fn(); } }); }
+    var tools = [act('clear', S.phone ? MX.t('清除此字') : MX.t('清除此頁'), clearPage)];
+    if (restorePlan().n) tools.push(act('restore', MX.t('還原清除的字'), restoreCleared));
+    if (st.screenType === 'eink' && S.cfg.mode === 'recall') tools.push(act('refresh', MX.t('刷新'), refresh));       // else it is on the bar already
+    if (MX.Library.hasNotes(S.copy.textId, Model.sid(S.copy))) tools.push(act('notes', MX.t('解說'), openNotes));
+    tools.push(act('export', MX.t('儲存／分享'), openExport));
+    tools.push(act('allsettings', MX.t('全部設定'), function () { flush(); MX.nav.go('#/settings'); }));       // at the top: never below the screen
+    body.push(h('div', { class: 'btnrow', 'data-role': 'more-tools' }, tools));
+    var ctx = { st: st, copy: S.copy, cfg: S.cfg, text: S.text, buddhist: S.text.category === 'buddhist', on: moreChanged };
+    var modes = MX.Sample.modes(function () { return { cfg: S.cfg, st: settings() }; }, function (v) {
+      if (!S) return;
+      S.cfg.mode = v; moreChanged('mode'); modes.update();
+    }, { compact: true });
+    body.push(h('h3', { text: MX.t('這一遍'), 'data-group': 'copy' }), modes.el, F.list(['brush', 'inkWidth'], ctx), h('div', { class: 'note', 'data-role': 'pen-also', text: MX.t('之後新的一遍也用這個筆觸和粗細。') }));
+    if (!S.phone) body.push(F.list(['size'], ctx));
+    body.push(h('h3', { text: MX.t('顯示與翻頁（所有字帖）'), 'data-group': 'device' }), F.list(['beside', 'tplTone', 'turn', 'wait'], ctx));
+    body.push(F.block('copy-sig', '署名與迴向', [h('div', { class: 'note', 'data-role': 'sig-scope', text: MX.t('這裡改的只影響這一遍；第一次填的姓名，以後也照用。') }), F.list(SIG_ROWS, ctx)]));
+    body.push(F.adv('copy-more', [F.list(['dir', 'guides', 'box', 'punct', 'title', 'pressRange', 'stab', 'pressure', 'inputMode'], ctx)]));
+    var end = [];
+    if (S.copy.completedAt || S.copy.filled > 0) end.push(act('newcopy', MX.t('再抄一遍'), newCopy));
+    if (end.length) body.push(h('div', { class: 'btnrow', 'data-role': 'more-end' }, end));
+    api = MX.sheet({ title: MX.t('更多'), body: body, role: 'more', onClose: flushCells });
+  }
+  // a row of 更多 was changed (the settings and this copy's pen / signature are saved by Form)
+  function moreChanged(k) {
+    if (!S) return;
+    if (['mode', 'size', 'dir', 'guides', 'box', 'punct', 'title', 'sign'].indexOf(k) >= 0) { Model.saveMeta(S.copy); Model.saveTextCfg(S.copy.textId, S.cfg); }
+    if (k === 'name' || k === 'dedTo') { S.stale = true; rebuildLater(); return; }       // while typing
+    if (k === 'title' || SIG_ROWS.indexOf(k) >= 0) { rebuildCells(); return; }
+    if (k === 'turn' || k === 'wait') { syncPill(); return; }
+    if (k === 'input' || k === 'inputMode') { closeBanner(); return; }
+    if (k === 'beside') S.baiFail = false;
+    S.copy.pos = stayPos();
+    layout();
+    if (k === 'mode') recallNote();
+  }
+  // 默, nothing written yet: what is expected
+  function recallNote() {
+    if (!S || S.readOnly || S.cfg.mode !== 'recall') return;
+    if (!Object.keys(S.copy.ink).some(function (k) { return S.copy.ink[k].length; })) MX.toast(MX.t('憑記憶寫；忘了就按「提示」。'), 4000);
   }
   async function newCopy() {
     if (!S) return;
-    var c = S.copy, msg = c.completedAt ? MX.t('將目前這一遍存檔，重新開始新的一遍？') : MX.t('這一遍尚未完成。仍要存檔並重新開始？');
-    var ok = await MX.confirm(msg, MX.t('新抄一遍'), MX.t('新抄一遍'));
-    if (!ok || !S) return;
-    Model.archive(c);
-    location.replace(MX.Screens.hash('setup', c.textId, Model.sid(c), 'new=1'));   // replace: Back must not return to the archived copy
+    var s = S, c = S.copy, cfg = {};
+    Object.keys(c.cfg).forEach(function (k) { cfg[k] = c.cfg[k]; });
+    if (!c.completedAt) {       // an unfinished copy is never put away without asking
+      var ok = await MX.confirm(MX.t('這一遍尚未完成。仍要存起來，再抄一遍？'), MX.t('再抄一遍'), MX.t('再抄一遍'));
+      if (!ok || S !== s) return;
+      flush();
+      Model.archive(c);
+    }
+    MX.Screens.write(c.textId, Model.sid(c), { cfg: cfg, replace: true }).catch(function (e) { MX.err(e); });
   }
+  // The only way a copy is completed: the 完成 button. The signature, pen and learned pressure are frozen, then 圓滿完成 takes this screen's place in the history.
   function complete() {
     var c = S.copy;
+    if (c.completedAt) return;
     c.completedAt = Date.now();
+    Model.freezeWork(c);
     Model.flush(c);
     Model.addDone(c);
-    var sid = Model.sid(c), n = Model.doneCount(c.textId, sid);       // of this section
-    var hasNotes = MX.Library.hasNotes(c.textId, sid);
-    if (hasNotes && settings().autoNotes !== false && !(MX.test && MX.test.noAutoNotes)) {
-      // 完成後顯示解說: the explanation page is the completion screen (it carries 下一章 / 匯出作品 / 新抄一遍)
-      location.hash = MX.Screens.hash('notes', c.textId, sid, 'done=' + c.id);
-      return;
-    }
-    var secs = S.text.sections || [], at = secs.indexOf(sid), nextSec = at >= 0 && at < secs.length - 1 ? secs[at + 1] : null;
-    var buttons = [
-      { label: MX.t('匯出作品'), act: 'export', onClick: function () { if (S) openExport(); } },
-      { label: MX.t('新抄一遍'), act: 'newcopy', onClick: function () { newCopy(); } }
-    ];
-    if (hasNotes) buttons.push({ label: MX.t('解說'), act: 'notes', onClick: function () { openNotes(); } });
-    if (nextSec) {
-      buttons.push({ label: MX.t('下一章'), act: 'nextsec', onClick: function () {
-        var nc = Model.resumable(c.textId, nextSec);
-        flush();
-        location.hash = nc ? MX.Screens.hash('practice', nc.id) : MX.Screens.hash('setup', c.textId, nextSec);
-      } });
-    }
-    buttons.push({ label: MX.t('繼續'), act: 'continue', primary: true });
-    MX.modal({
-      title: MX.t('圓滿完成'),
-      body: [h('p', { text: MX.t('這是第 {n} 遍。用時約 {time}。', { n: n, time: MX.fmtDuration(c.activeMs) }) })],
-      buttons: buttons
-    });
+    updateUi();
+    MX.nav.replace(MX.Screens.hash('done', c.id));
   }
 
   // ------------------------------------------------------------------ test hooks
@@ -1202,8 +1489,8 @@
           col: o.col, row: o.row, x: r.left + o.x, y: r.top + o.y, size: g.cell });
       });
       return { phone: S.phone, page: S.pageIdx, pages: S.pages.length, inset: g.inset, stage: [g.W, g.H], gx: g.ox, gy: g.oy, cols: g.cols, rows: g.rows, cell: g.cell, dir: g.dir, portrait: g.portrait,
-        perPage: g.perPage, total: S.cells.length, filled: S.copy.filled, cells: cells, copyId: S.copy.id, completed: !!S.copy.completedAt,
-        mode: S.cfg.mode, nextBtn: !!S.nextBtn, pending: S.pend ? S.pend.kind : null, chooser: !!S.chooser, pressureSeen: S.cap.pressureSeen, hint: S.hint, rawOk: S.rawOk, kx: S.kx, ky: S.ky, dpr: S.dpr,
+        perPage: g.perPage, total: S.cells.length, filled: S.copy.filled, cells: cells, copyId: S.copy.id, completed: !!S.copy.completedAt, state: nextState(),
+        mode: S.cfg.mode, pending: S.pend ? S.pend.kind : null, chooser: !!S.chooser, pressureSeen: S.cap.pressureSeen, hint: S.hint, rawOk: S.rawOk, kx: S.kx, ky: S.ky, dpr: S.dpr,
         inkSize: [S.ink.width, S.ink.height], inkCss: [S.ink.style.width, S.ink.style.height] };
     },
     flipMs: 0,

@@ -178,7 +178,7 @@
   // =================================================================================================================================
   // 描紅練習紙: the tracing template of a text (or one section) on paper, no ink.
   // =================================================================================================================================
-  var MODES = [['trace', '描'], ['copy', '臨'], ['recall', '默']], MODE_NAME = { trace: '描紅', copy: '臨帖', recall: '默寫' };
+  var MODES = [['trace', '描'], ['copy', '臨'], ['recall', '默']], MODE_NAME = { trace: '描', copy: '臨', recall: '默' };       // one name for each, as everywhere else
   var GRID_KINDS = [['mi', '米字格'], ['tian', '田字格'], ['fang', '方格'], ['none', '無格']];
   var TONES = [['light', '淺'], ['mid', '中'], ['dark', '深']];
   var CELLS_MM = [15, 20, 25, 30];
@@ -364,15 +364,19 @@
     var ui = { o: {}, page: 0, seq: 0, L: null };
     var KEEP = ['cellMm', 'tone', 'tplStyle', 'gridColor', 'header', 'ref', 'paperSize', 'margin', 'dpi'], saved = st.prac || {};
     KEEP.forEach(function (k) { if (saved[k] !== undefined) ui.o[k] = saved[k]; });
-    var root = h('div', { class: 'exp', 'data-screen': 'practice-sheet', 'data-text-id': textId, 'data-section': sid });
-    var api = MX.overlay(root);
-    var status = h('div', { class: 'note', 'data-role': 'exp-status' }), infoBox = h('div', { class: 'note expinfo', 'data-role': 'exp-info' });
-    var box = h('div', { class: 'prevbox', 'data-role': 'exp-box' }), nav = h('div', { class: 'prevnav' }), ctrl = h('div', { 'data-role': 'exp-opts' }), panel = h('div', { class: 'savepanel', 'data-role': 'save-panel' });
     var native = !!(window.MoBridge && typeof window.MoBridge.saveFile === 'function');
-    var btnSave = h('button', { class: 'on big', 'data-act': 'save', text: native ? MX.t('儲存') : MX.t('產生檔案'), onclick: save });
-    root.appendChild(h('div', { class: 'topbar' }, [h('h1', { class: 'grow', text: MX.t('列印練習紙') }), btnSave, h('button', { class: 'big', 'data-act': 'back', text: MX.t('返回'), onclick: function () { api.close(); } })]));
-    [status, infoBox, panel, box, nav, ctrl].forEach(function (n) { root.appendChild(n); });
+    var pending = false, later = MX.debounce(function () { drawControls(); refresh(); }, 500);
+    var ws = I.sheetShell({ title: MX.t('列印練習紙'), attrs: { 'data-screen': 'practice-sheet', 'data-text-id': textId, 'data-section': sid }, onSave: function () { save(); }, onClose: function () { later.cancel(); ui.seq++; } });
+    var api = ws.api, btnSave = ws.btn;
+    var status = h('div', { class: 'note', 'data-role': 'exp-status', role: 'status' }), infoBox = h('div', { class: 'note expinfo', 'data-role': 'exp-info' });
+    var box = h('div', { class: 'prevbox', 'data-role': 'exp-box' }), nav = h('div', { class: 'prevnav' }), panel = h('div', { class: 'savepanel', 'data-role': 'save-panel' });
+    // the rows: what is needed | 更多選項 (up to 落款 | the 署名 field, never redrawn while it is typed in | the rest)
+    var rowsTop = h('div'), rowsMore = h('div'), nameBox = h('div', { 'data-role': 'exp-sign' }), rowsRest = h('div');
+    var ctrl = h('div', { 'data-role': 'exp-opts' }, [rowsTop, MX.Form.block('prac', '更多選項', [rowsMore, nameBox, rowsRest])]);
+    [panel, box, nav, status, ctrl, infoBox].forEach(function (n) { ws.body.appendChild(n); });
     var pan = I.makePanel(panel, status);
+    function clearPanel() { pan.clear(); btnSave.classList.add('on'); }
+    function buttonLabel() { return native ? MX.t('儲存') : MX.t('產生 PDF'); }
 
     function persist() {
       var o = {};
@@ -385,35 +389,53 @@
       if (k === 'mode' || k === 'dir' || k === 'cellMm' || k === 'paperSize' || k === 'orient' || k === 'margin') ui.page = 0;
       drawControls(); refresh();
     }
+    // 落款 is asked for (by the choice here, else by the copy), whether or not there is a name to sign it with
+    function wantSign() { return ui.o.sign !== undefined ? !!ui.o.sign : cfg.sign !== false; }
+    // without a name, a field: it writes the name of new copies (設定 › 署名)
+    function nameField() {
+      var show = wantSign() && (!String(st.name || '').replace(/\s+/g, '') || !!nameBox.firstChild);
+      if (!show) { nameBox.innerHTML = ''; return; }
+      if (nameBox.firstChild) return;
+      var inp = h('input', { type: 'text', value: st.name || '', placeholder: MX.t('輸入姓名（落款與印章用）'), maxlength: '20', 'data-role': 'name', 'aria-label': MX.t('署名'),
+        oninput: function () { st.name = inp.value; MX.Model.saveSettings(); clearPanel(); pending = true; later(); } });
+      nameBox.appendChild(MX.Form.row(MX.t('署名'), inp, 'name'));
+    }
     function drawControls() {
-      var d = practiceOpts(cfg, ui.o), rows = [], onoff = [[true, MX.t('有')], [false, MX.t('無')]];
-      function row(k, label, opts, val) { rows.push(MX.Form.row(label, MX.Form.seg(opts, val, function (v) { set(k, v); }), k)); }
-      row('mode', MX.t('模式'), MODES, d.mode);
-      row('script', MX.t('字體'), [['trad', MX.t('繁體')], ['simp', MX.t('简体')]], d.script);
-      row('dir', MX.t('方向'), [['v', MX.t('直書')], ['h', MX.t('橫書')]], d.dir);
+      var d = practiceOpts(cfg, ui.o), into, onoff = [[true, MX.t('有')], [false, MX.t('無')]];
+      function row(k, label, opts, val) { into.appendChild(MX.Form.row(label, MX.Form.seg(opts, val, function (v) { set(k, v); }), k)); }
+      [rowsTop, rowsMore, rowsRest].forEach(function (n) { n.innerHTML = ''; });
+      into = rowsTop;
+      row('mode', MX.t('書寫方式'), MODES, d.mode);
       row('cellMm', MX.t('格子大小'), CELLS_MM.map(function (n) { return [n, n + ' mm']; }), d.cellMm);
+      row('paperSize', MX.t('紙張'), [['A4', 'A4'], ['A3', 'A3'], ['Letter', 'Letter']], d.paperSize);
+      into.appendChild(h('div', { class: 'note', 'data-role': 'print-note', text: MX.t('描：範本字是真正的灰色，可以直接用筆描；臨：每個字旁邊有一格空白；默：只有格子，另有小字參考。列印時請選「實際大小」。') }));
+      into = rowsMore;
+      row('script', MX.t('繁簡'), [['trad', MX.t('繁體')], ['simp', MX.t('简体')]], d.script);
+      row('dir', MX.t('方向'), [['v', MX.t('直書')], ['h', MX.t('橫書')]], d.dir);
       row('gridKind', MX.t('格線'), GRID_KINDS, d.gridKind);
       row('gridColor', MX.t('格線顏色'), [['gray', MX.t('灰色')], ['red', MX.t('朱紅')]], d.gridColor);
       if (d.mode === 'trace') {
         row('tplStyle', MX.t('範本字'), [['fill', MX.t('灰字')], ['outline', MX.t('空心')]], d.tplStyle);
-        row('tone', MX.t('深淺'), TONES, d.tone);
+        row('tone', MX.t('範字深淺'), TONES, d.tone);
       }
-      row('title', MX.t('題目'), onoff, d.title);
-      row('sign', MX.t('落款'), onoff, d.sign);
+      row('title', MX.t('標題'), onoff, d.title);
+      row('sign', MX.t('落款'), onoff, wantSign());
+      into = rowsRest;
       if (d.mode === 'recall') row('ref', MX.t('參考字'), onoff, d.ref);
       row('header', MX.t('頁首'), onoff, d.header);
-      row('paperSize', MX.t('紙張'), [['A4', 'A4'], ['A3', 'A3'], ['Letter', 'Letter']], d.paperSize);
       row('orient', MX.t('紙張方向'), [['p', MX.t('直向')], ['l', MX.t('橫向')]], d.orient);
       row('margin', MX.t('邊界'), [[8, MX.t('窄 8 mm')], [12, MX.t('標準 12 mm')], [20, MX.t('寬 20 mm')]], d.margin);
       row('dpi', MX.t('解析度'), [[150, MX.t('150 dpi 草稿')], [300, MX.t('300 dpi 列印')], [600, MX.t('600 dpi 精細')]], d.dpi);
-      rows.push(h('div', { class: 'note', 'data-role': 'print-note', text: MX.t('描：範本字是真正的灰色，可以直接用筆描；臨：每個字旁邊有一格空白；默：只有格子，另有小字參考。列印時請選「實際大小」。') + (d.name ? '' : MX.I18n.sep() + MX.t('尚未設定姓名：落款不會印出。')) }));
-      ctrl.innerHTML = '';
-      rows.forEach(function (r) { ctrl.appendChild(r); });
+      nameField();
+      if (!btnSave.disabled) btnSave.textContent = buttonLabel();
     }
     async function refresh() {
-      pan.clear();
+      later.cancel(); pending = false;       // this preview takes the place of one still waiting
+      clearPanel();
       var seq = ++ui.seq;
       status.textContent = MX.t('處理中…');
+      await I.painted();
+      if (seq !== ui.seq) return;
       var L;
       try { L = composePractice(view, cfg, ui.o); await Draw.fontsReady(L.d.script, practiceFontText(L), L.d.font, true); } catch (e) { MX.err(e); status.textContent = MX.t('預覽失敗'); return; }
       if (seq !== ui.seq) return;
@@ -438,23 +460,26 @@
         nav.appendChild(h('button', { 'data-act': 'pnext', text: MX.t('下一頁'), disabled: ui.page >= n - 1 ? true : null, onclick: function () { ui.page++; refresh(); } }));
       }
     }
-    function progress(f) { status.textContent = MX.t('正在產生… {n}%', { n: Math.round(f * 100) }); }
+    function progress(f) { status.textContent = btnSave.textContent = MX.t('正在產生… {n}%', { n: Math.round(f * 100) }); }
     async function save() {
+      if (pending) { later.cancel(); drawControls(); refresh(); }      // a name typed a moment ago is on the paper
+      clearPanel();
       btnSave.disabled = true;
-      status.textContent = MX.t('處理中…');
+      status.textContent = btnSave.textContent = MX.t('處理中…');
       var seq0 = ui.seq;
+      await I.painted();
       try {
         var L = composePractice(view, cfg, ui.o);
         if (!native) {
           var files = await buildPractice(L, { progress: progress });
-          if (seq0 === ui.seq) { pan.show(files); status.textContent = MX.t('檔案已備妥，請按「儲存」'); try { panel.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
+          if (seq0 === ui.seq) { pan.show(files); btnSave.classList.remove('on'); status.textContent = MX.t('檔案已備妥，請按「{b}」', { b: MX.t(I.saveWord()) }); try { panel.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
         } else {
           var stt = '', fl = await buildPractice(L, { progress: progress, sink: async function (f) { stt = await MX.saveFile(f.name, f.blob, f.mime); return stt; } });
           MX.toast(stt);
           status.textContent = MX.t('已儲存：{name}（用手機的 PDF 檢視器就能列印）', { name: fl[0].name });
         }
-      } catch (e) { MX.err(e); MX.toast(MX.t('匯出失敗')); status.textContent = MX.t('匯出失敗'); }
-      btnSave.disabled = false;
+      } catch (e) { MX.err(e); MX.toast(MX.t('產生失敗')); status.textContent = MX.t('產生失敗'); }
+      btnSave.disabled = false; btnSave.textContent = buttonLabel();
     }
     drawControls();
     refresh();

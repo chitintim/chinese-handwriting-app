@@ -6,7 +6,6 @@
   // sentence's first body cell).
   var MX = window.MX, h = MX.h;
   var KEY = 'baiSide:v1';        // 1 = on; absent = off (default). Device-local like notesLang:v1 (js/store.js LOCAL_ONLY)
-  var ONOFF = [[true, '開'], [false, '關']];
   var B = MX.Bai = {};
 
   B.on = function () {
@@ -21,11 +20,11 @@
     if (MX.Notes.english(textId)) return 'en';
     return script === 'simp' ? 'simp' : 'zh';
   };
-  // the switch row of the 解說 page and of the practice sheet (label + 開 / 關); onChange(on) after the choice was stored
+  // the 旁邊顯示 row (不顯示 / 白話 / 要旨字詞) of the 解說 page; 更多 and 設定 draw the same row (Form.list 'beside'). onChange(on) after the choice was stored
   B.row = function (onChange) {
-    var row = MX.Form.row('抄寫時並列白話', MX.Form.seg(ONOFF, B.on(), function (v) { B.set(v); if (onChange) onChange(v); }), 'baiSide');
-    row.setAttribute('data-role', 'bai-toggle');
-    return row;
+    var el = MX.Form.list(['beside'], { st: MX.Model.settings, on: function () { if (onChange) onChange(B.on()); } });
+    el.setAttribute('data-role', 'bai-toggle');
+    return el;
   };
 
   // index of the sentence that holds body cell number k (the numeric key of a body cell), -1 when none (a cell of the legacy 迴向 verse comes after the last sentence)

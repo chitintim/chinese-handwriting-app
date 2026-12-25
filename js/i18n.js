@@ -102,6 +102,7 @@
     } else if (lang === 'simp') {
       if (has.call(SIMP, key)) s = SIMP[key];
     }
+    if (s.indexOf('#') > 0) s = s.replace(/#[a-z]+$/, '');       // '無#kind' = 無 with another English word (the 繁 and 简 strings drop the tag)
     return fill(s, vars);
   };
   // the translated key without filling slots

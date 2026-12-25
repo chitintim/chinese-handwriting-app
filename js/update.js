@@ -156,6 +156,7 @@
         U.libState = { state: 'error', done: U.libState.done, total: lib.entries.length, message: String(err && err.message || err) };
       }
       if (MX.route) MX.route();
+      if (U.libState.state === 'done' && MX.toast) MX.toast(U.libStatusText());
       return U.libState.state === 'done';
     },
     libStatusText: function () {
@@ -180,6 +181,31 @@
         ]),
         h('div', { class: 'note', 'data-role': 'lib-status', text: U.libStatusText() })
       ]);
+    },
+
+    // 設定 › 檢查更新: one button for both. out = the box under it (filled in place). The APK asks GitHub for a newer app and the Pages site for newer texts;
+    // the website asks its service worker.
+    check: function (out) {
+      function say(msg, keep) { if (!keep) out.innerHTML = ''; out.appendChild(h('div', { class: 'note', 'data-role': 'upd-msg', text: msg })); }
+      var failed = MX.t('檢查失敗：無法連線（沒有網路？）');
+      say(MX.t('檢查中…'));
+      if (U.bridge()) {
+        return Promise.all([U.checkApk(true), U.checkLib(true)]).then(function (res) {
+          var bad = res.some(function (r) { return r.status !== 'new' && r.status !== 'current'; });
+          out.innerHTML = '';
+          [res[0].status === 'new' ? U.apkCard() : null, res[1].status === 'new' ? U.libCard() : null].forEach(function (c) { if (c) out.appendChild(c); });
+          if (bad) say(failed, true);
+          else if (!out.firstChild) say(MX.t('已是最新版本（{ver}）', { ver: res[0].version }));
+        });
+      }
+      if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+        return navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (!reg) { say(MX.t('網頁版目前沒有啟用離線快取。')); return null; }
+          return reg.update().then(function () { say(MX.updateReady ? MX.t('有新版本：回到首頁按「重新載入以更新」。') : MX.t('已檢查：目前是最新版本。')); });
+        }).catch(function () { say(failed); });
+      }
+      say(MX.t('此環境無法檢查更新。'));
+      return Promise.resolve();
     },
 
     // Launch check: silent, at most once per 24 h per kind; re-renders the home screen when something was found.

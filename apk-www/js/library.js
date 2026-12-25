@@ -215,7 +215,7 @@
     },
     // does the entry's title / author / dynasty contain q (either script; the English name too in the English interface; case-insensitive; q already lower-cased)
     matches: function (e, q) {
-      var en = MX.I18n.isEn();
+      var en = q.length > 2 || MX.I18n.isEn();       // in 繁 / 简 one or two Latin letters do not reach into the English names
       return [e.title, e.author, e.dynasty].some(function (v) {
         return v && ((v.trad || '').toLowerCase().indexOf(q) >= 0 || (v.simp || '').toLowerCase().indexOf(q) >= 0 || (en && (v.en || '').toLowerCase().indexOf(q) >= 0));
       });
@@ -243,6 +243,8 @@
     // names joined with a separator ("text · section"): a name object again; it has English only when every part has
     join: function (parts, sep) {
       var o = { trad: '', simp: '' }, all = true, en = [];
+      // a section whose name starts with the text's (書譜 · 第一節) is not preceded by it again
+      if (parts.length > 1 && parts[0] && parts[1] && String(parts[1].trad || '').indexOf(parts[0].trad + sep) === 0) parts = parts.slice(1);
       parts.forEach(function (v, i) {
         v = v || {};
         o.trad += (i ? sep : '') + (v.trad || ''); o.simp += (i ? sep : '') + (v.simp || '');
@@ -346,16 +348,22 @@
     validateCustom: function (title, body) {
       title = String(title || '').trim();
       body = String(body || '').replace(/\r\n?/g, '\n').trim();
-      if (!title) return { error: MX.t('請輸入標題') };
+      var auto = !title;
       if (cjkCount(body) < 1) return { error: MX.t('內文要有漢字') };
       if (Array.from(body).length > MAX_CUSTOM) return { error: MX.t('內文太長（上限 {n} 字）', { n: MAX_CUSTOM }) };
-      return { title: title.slice(0, 40), body: body };
+      // no title given: the first characters name the text (lists, 我的作品, file names, print headings)
+      if (auto) {
+        var cjk = Array.from(body).filter(function (c) { return MX.Closing.isCJK(c); });
+        title = cjk.slice(0, 8).join('') + (cjk.length > 8 ? '…' : '');
+      }
+      return { title: title.slice(0, 40), body: body, autoTitle: auto };
     },
     saveCustom: function (id, title, body) {
       var v = L.validateCustom(title, body);
       if (v.error) return v;
       var old = id ? Store.get('custom:' + id) : null, now = Date.now();
       var c = { id: old ? old.id : 'custom-' + MX.uid(), title: v.title, body: v.body, createdAt: old ? old.createdAt : now, updatedAt: now };
+      if (v.autoTitle) c.autoTitle = true;
       Store.set('custom:' + c.id, c);
       delete cache[c.id];
       return { id: c.id };

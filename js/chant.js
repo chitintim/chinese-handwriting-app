@@ -345,6 +345,7 @@
           h('span', { class: 't', style: 'font-family:' + MX.Draw.uiFam(sc) }, [Lib.bi({ trad: n.trad, simp: n.simp || n.trad, en: n.en }, true, sc)]),
           h('span', { class: 'm', 'data-role': 'meta', text: MX.t('今日 {a} · 累計 {b}', { a: t.today, b: t.total }) })]));
       });
+      MX.nav.restore();       // the names arrive after the screen: a kept scroll position can only now be reached
     }).catch(function (e) { MX.err(e); });
   };
 
@@ -365,7 +366,8 @@
       if (L.dead) return;
       el.innerHTML = '';
       el.appendChild(h('div', { class: 'note', 'data-role': 'text-error', text: MX.t('無法載入文本：{msg}', { msg: String(e && e.message || e) }) }));
-      el.appendChild(h('button', { text: MX.t('返回'), 'data-act': 'back', onclick: function () { location.hash = '#/chant'; } }));
+      el.appendChild(h('button', { text: MX.t('返回'), 'data-act': 'back', onclick: function () { MX.nav.back('#/chant'); } }));
+      MX.nav.restore();           // the names arrive after the screen: a kept scroll position can only now be reached
     });
   };
 
@@ -378,6 +380,9 @@
     if (saved && !saved.e) { S.r = saved.r || 1; S.p = saved.p || 'main'; S.c = saved.c || 0; S.done = saved.d || 0; S.closing = !!saved.x; }
     else if (!saved) S.p = null;           // never read: start at the very beginning (前後加誦 included)
     if (saved && saved.e) S.p = null;
+    if (saved && saved.e && history.state && history.state.chantEnd === textId) {
+      S.end = true; S.r = S.done = saved.r || 1; S.p = saved.p || 'main'; S.c = saved.c || 0; S.closing = !!saved.x;
+    }
 
     // ---- the frame: top bar, the page, the footer
     var title = h('div', { class: 'chtitle' });
@@ -387,7 +392,7 @@
     var bigger = h('button', { type: 'button', 'data-act': 'bigger', text: 'A+', 'aria-label': MX.t('放大字'), onclick: function () { resize(1); } });
     var tocBtn = text.sections.length > 1 ? h('button', { type: 'button', 'data-act': 'toc', text: MX.t('目錄'), onclick: openToc }) : null;
     var bar = h('div', { class: 'chbar' }, [
-      h('button', { type: 'button', class: 'backbtn', 'data-act': 'back', text: MX.t('返回'), onclick: function () { location.hash = '#/chant'; } }),
+      h('button', { type: 'button', class: 'backbtn', 'data-act': 'back', text: MX.t('返回'), onclick: function () { MX.nav.back('#/chant'); } }),
       h('div', { class: 'chinfo' }, [title, h('div', { class: 'chstate' }, [roundBox, autoBtn])]),
       smaller, bigger, tocBtn,
       h('button', { type: 'button', 'data-act': 'options', text: MX.t('選項'), onclick: openOptions })]);
@@ -405,15 +410,20 @@
     function dir() { return S.cfg.dir || (S.cfg.script === 'simp' ? 'h' : 'v'); }
     function orient() { return window.innerWidth > window.innerHeight ? 'land' : 'port'; }
     function defaultSize() {
-      var v = Math.max(28, Math.round(Math.min(window.innerWidth, window.innerHeight) / 16));
+      var v = Math.max(MX.Device.isPhone() ? 32 : 28, Math.round(Math.min(window.innerWidth, window.innerHeight) / 16));       // held in the hand a phone needs the larger floor
       return SIZES.reduce(function (a, b) { return Math.abs(b - v) < Math.abs(a - v) ? b : a; });
     }
-    function size() { var v = S.cfg.size[orient()]; return SIZES.indexOf(v) >= 0 ? v : defaultSize(); }
+    // the size chosen for this orientation, else the one chosen for the other (a page that cannot hold it takes a smaller one, geometry)
+    function size() {
+      var o = orient(), v = S.cfg.size[o];
+      if (SIZES.indexOf(v) < 0) v = S.cfg.size[o === 'port' ? 'land' : 'port'];
+      return SIZES.indexOf(v) >= 0 ? v : defaultSize();
+    }
 
     // ---- text, parts, pages
     function ritesOn() { return S.cfg.rites && !!rites; }
     function buildParts() {
-      var ded = MX.Closing.dedSetting(), key = S.cfg.script + '|' + (ritesOn() ? 1 : 0) + '|' + MX.Closing.dedLine(S.cfg.script, ded, true);
+      var ded = MX.Closing.dedOf(MX.Closing.chantDed()), key = S.cfg.script + '|' + (ritesOn() ? 1 : 0) + '|' + MX.Closing.dedLine(S.cfg.script, ded, true);
       if (S.built === key) return;
       S.built = key;
       S.parts = {
@@ -563,7 +573,28 @@
         h('div', { 'data-role': 'end-total', text: MX.t('累計 {n} 遍', { n: t.total }) }),
         h('div', { class: 'btnrow' }, [
           h('button', { type: 'button', class: 'on big', 'data-act': 'again', text: MX.t('再誦一次'), onclick: restart }),
-          h('button', { type: 'button', class: 'big', 'data-act': 'leave', text: MX.t('返回'), onclick: function () { location.hash = '#/chant'; } })])]));
+          h('button', { type: 'button', class: 'big', 'data-act': 'write', text: MX.t('抄寫這篇'), onclick: copyText }),
+          notesSection() ? h('button', { type: 'button', class: 'big', 'data-act': 'notes', text: MX.t('解說'), onclick: openNotes }) : null,
+          h('button', { type: 'button', class: 'big', 'data-act': 'leave', text: MX.t('返回'), onclick: function () { MX.nav.back('#/chant'); } })])]));
+    }
+    // 解說 of the section the reader was opened on, else the first one that has notes
+    function notesSection() {
+      var ids = text.sections.map(function (s) { return s.id; });
+      if (ids.indexOf(sectionId) >= 0) ids.unshift(sectionId);
+      return ids.filter(function (id) { return Lib.hasNotes(textId, id); })[0] || null;
+    }
+    // leaving from the 圓滿 page: this history entry remembers it, so that 返回 comes back to it
+    function keepEnd() { try { history.replaceState(Object.assign({}, history.state, { chantEnd: textId }), ''); } catch (e) { /* ignore */ } }
+    function openNotes() { keepEnd(); MX.nav.go(MX.Screens.hash('notes', textId, notesSection())); }
+    // 抄寫這篇: a text of one section is written at once, a longer one starts on its page (which chapter)
+    function copyText(e) {
+      var btn = e.currentTarget;
+      keepEnd();
+      if (text.sections.length > 1) { MX.nav.go(MX.Screens.hash('text', textId)); return; }
+      btn.disabled = true;
+      MX.Screens.write(textId, text.sections[0].id).catch(function (err) {
+        btn.disabled = false; MX.err(err); MX.toast(MX.t('無法開始：{msg}', { msg: String(err && err.message || err) }));
+      });
     }
     function restart() { S.end = false; S.closing = false; S.r = 1; S.done = 0; S.p = null; seek(); render(); }
 
@@ -653,11 +684,7 @@
 
     // ---- sheets
     function sheet(o) {
-      var m = MX.modal({
-        title: o.title, body: o.body, buttons: [{ label: MX.t('完成'), act: 'done', primary: true }],
-        onClose: function () { if (!L.dead) autoStart(); }
-      });
-      m.el.setAttribute('data-role', o.role);
+      var m = MX.sheet({ title: o.title, body: o.body, role: o.role, onClose: function () { if (!L.dead) autoStart(); } });
       autoStart();
       return m;
     }
@@ -679,30 +706,58 @@
     }
     function dedNow() { if (!L.dead) { if (S.end) S.end = false; relayout(); } }
     var dedLater = MX.debounce(dedNow, 350);
+    // 迴向給, and 祝願 only once there is a name. The row under a field being typed in is added or taken away; the field itself is never drawn again.
+    function dedOptions(body) {
+      var st = MX.Model.settings, rows = MX.Form.dedRows(MX.Form.dedChant(st), function (k) { MX.Model.saveSettings(); if (k === 'dedTo') { wish(); dedLater(); } else dedNow(); });
+      var note = h('div', { class: 'note', 'data-role': 'ded-note', text: MX.t('圓滿時接在迴向偈後，不影響抄經落款。名字只存在這部裝置，不會上傳。') });
+      body.appendChild(rows[0]);
+      body.appendChild(note);
+      function wish() {
+        var named = !!String(MX.Closing.chantDed().to || '').trim();
+        if (named && !rows[1].parentNode) body.insertBefore(rows[1], note);
+        else if (!named && rows[1].parentNode) body.removeChild(rows[1]);
+        note.hidden = !named;
+      }
+      wish();
+    }
     function openOptions() {
       var body = h('div'), m;
-      function row(label, opts, value, key, fn) {
-        body.appendChild(MX.Form.row(label, MX.Form.seg(opts, value, function (v) { fn(v); paint(); }), key));
+      function row(into, label, opts, value, key, fn) {
+        into.appendChild(MX.Form.row(label, MX.Form.seg(opts, value, function (v) { fn(v); paint(); }), key));
       }
+      // the sheet is drawn again after each change (rows come and go): the button that had the focus gets it back
       function paint() {
+        var f = body.contains(document.activeElement) ? document.activeElement : null, fr = f && f.closest('.frow'), key = fr && fr.getAttribute('data-k'), act = f && f.getAttribute('data-act');
+        draw();
+        if (!f) return;
+        var to = act ? body.querySelector('[data-act="' + act + '"]') : null;
+        if (!to && key) to = body.querySelector('[data-k="' + key + '"] button.on');
+        if (to) { try { to.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+      }
+      function draw() {
         body.innerHTML = '';
         var c = S.cfg;
-        row('方向', [['v', '直排'], ['h', '橫排']], dir(), 'dir', function (v) { change({ dir: v }); });
-        row('字體', [['trad', '繁體'], ['simp', '简体']], c.script, 'script', function (v) { change({ script: v }); });
+        row(body, '遍數', ROUNDS.map(function (n) { return [n, n ? String(n) : '不限']; }), c.rounds, 'rounds', function (v) { change({ rounds: v }); });
         if (hasRuby()) {
-          row('注音', [['none', '無'], ['hard', '難字'], ['all', '全部']], c.show, 'show', function (v) { change({ show: v }); });
-          row('讀音', [['jy', '粵拼'], ['py', '拼音']], c.rt, 'rt', function (v) { change({ rt: v }); });
+          row(body, '注音', [['none', '無#kind'], ['hard', '難字'], ['all', '全部']], c.show, 'show', function (v) { change({ show: v }); });
+          if (c.show !== 'none') row(body, '讀音', [['jy', '粵拼'], ['py', '拼音']], c.rt, 'rt', function (v) { change({ rt: v }); });
         }
-        row('排法', [['compact', '緊湊'], ['line', '一句一行']], c.layout, 'layout', function (v) { change({ layout: v }); });
-        if (rites) row('前後加誦', [[true, '開'], [false, '關']], c.rites, 'rites', function (v) { change({ rites: v }); });
-        MX.Form.dedRows(MX.Form.dedSettings(MX.Model.settings), function (k) { MX.Model.saveSettings(); if (k === 'dedTo') dedLater(); else dedNow(); }).forEach(function (r) { body.appendChild(r); });
-        row('遍數', ROUNDS.map(function (n) { return [n, n ? String(n) : '不限']; }), c.rounds, 'rounds', function (v) { change({ rounds: v }); });
-        row('自動翻頁', [[true, '開'], [false, '關']], c.auto, 'auto', function (v) { S.paused = false; change({ auto: v }); });
-        var pace = function (d) { change({ pace: MX.clamp(S.cfg.pace + d, PACE_MIN, PACE_MAX) }); paint(); };
-        body.appendChild(MX.Form.row('速度', h('div', { class: 'chpace' }, [
-          h('button', { type: 'button', 'data-act': 'slower', text: '－', 'aria-label': MX.t('放慢'), disabled: c.pace <= PACE_MIN ? true : null, onclick: function () { pace(-PACE_STEP); } }),
-          h('span', { 'data-role': 'pace', text: MX.t('{n} 字 / 分', { n: c.pace }) }),
-          h('button', { type: 'button', 'data-act': 'faster', text: '＋', 'aria-label': MX.t('加快'), disabled: c.pace >= PACE_MAX ? true : null, onclick: function () { pace(PACE_STEP); } })]), 'pace'));
+        row(body, '自動翻頁', [[true, '開'], [false, '關']], c.auto, 'auto', function (v) { S.paused = false; change({ auto: v }); });
+        if (c.auto) {
+          var pace = function (d) { change({ pace: MX.clamp(S.cfg.pace + d, PACE_MIN, PACE_MAX) }); paint(); };
+          body.appendChild(MX.Form.row('速度', h('div', { class: 'chpace' }, [
+            h('button', { type: 'button', 'data-act': 'slower', text: '－', 'aria-label': MX.t('放慢'), disabled: c.pace <= PACE_MIN ? true : null, onclick: function () { pace(-PACE_STEP); } }),
+            h('span', { 'data-role': 'pace', text: MX.t('{n} 字 / 分', { n: c.pace }) }),
+            h('button', { type: 'button', 'data-act': 'faster', text: '＋', 'aria-label': MX.t('加快'), disabled: c.pace >= PACE_MAX ? true : null, onclick: function () { pace(PACE_STEP); } })]), 'pace'));
+        }
+        if (rites) row(body, '前後加誦', [[true, '開'], [false, '關']], c.rites, 'rites', function (v) { change({ rites: v }); });
+        dedOptions(body);
+        var more = [];
+        var box = { appendChild: function (n) { more.push(n); } };
+        row(box, '方向', [['v', '直排'], ['h', '橫排']], dir(), 'dir', function (v) { change({ dir: v }); });
+        row(box, '繁簡', [['trad', '繁體'], ['simp', '简体']], c.script, 'script', function (v) { change({ script: v }); });
+        row(box, '排法', [['compact', '緊湊'], ['line', '一句一行']], c.layout, 'layout', function (v) { change({ layout: v }); });
+        body.appendChild(MX.Form.adv('chant', more));
         var acts = h('div', { class: 'btnrow' }, [h('button', { type: 'button', 'data-act': 'restart', text: MX.t('從頭開始'), onclick: function () { m.close(); restart(); } })]);
         if (!c.rounds && S.pages.post.length) {       // 不限 has no last round: the closing pieces are asked for
           acts.appendChild(h('button', { type: 'button', 'data-act': 'closing', text: MX.t('迴向圓滿'), onclick: function () {
@@ -711,7 +766,7 @@
         }
         body.appendChild(acts);
       }
-      paint();
+      draw();
       m = sheet({ title: MX.t('選項'), body: body, role: 'chant-options' });
     }
 
@@ -768,7 +823,7 @@
       // the first section of a text is its beginning (with 前後加誦 before it)
       if (secs.indexOf(sectionId) > 0) { S.p = 'main'; S.c = S.parts.main.starts[sectionId]; } else S.p = null;
     }
-    if (sectionId) { try { history.replaceState(history.state, '', '#/chant/' + encodeURIComponent(textId)); } catch (e) { /* ignore */ } }
+    if (sectionId) { MX.nav.amend('#/chant/' + encodeURIComponent(textId)); }
     relayout();
 
     // test hooks: page data without drawing, go to a page of the current round
@@ -794,7 +849,7 @@
     }).catch(function (e) { MX.err(e); if (!L.dead) location.hash = '#/chant'; });
   };
   function openCounter(L, el, n) {
-    var key = 'name:' + n.id, c = cfg(), script = c.script, dl = MX.Closing.dedLine(script, MX.Closing.dedSetting(), true).replace(/。$/, '');
+    var key = 'name:' + n.id, c = cfg(), script = c.script, dl = MX.Closing.dedLine(script, MX.Closing.chantDed(), true).replace(/。$/, '');
     var chars = Array.from(script === 'simp' ? (n.simp || n.trad) : n.trad);
     var syl = String(n[c.rt] || '').trim().split(/\s+/);
     if (syl.length !== chars.filter(isCJK).length) syl = [];
@@ -803,11 +858,11 @@
       reset.blur();
       MX.confirm(MX.t('將本輪的計數歸零？今日和累計不變。'), MX.t('重設本輪')).then(function (ok) {
         if (!ok || L.dead) return;
-        var t = tally(key); t.cur = 0; saveTally(key, t); paint();
+        var t = tally(key); t.cur = 0; saveTally(key, t); full = false; paint();
       });
     } });
     el.appendChild(h('div', { class: 'chbar' }, [
-      h('button', { type: 'button', class: 'backbtn', 'data-act': 'back', text: MX.t('返回'), onclick: function () { location.hash = '#/chant'; } }),
+      h('button', { type: 'button', class: 'backbtn', 'data-act': 'back', text: MX.t('返回'), onclick: function () { MX.nav.back('#/chant'); } }),
       h('div', { class: 'chinfo' }), minus, reset]));
     var name = h('div', { class: 'chname', lang: script === 'simp' ? 'zh-Hans' : 'zh-Hant', style: 'font-family:' + MX.Draw.uiFam(script) });
     var k = 0;
@@ -815,26 +870,35 @@
       var r = isCJK(ch) ? syl[k++] : '';
       name.appendChild(h('span', { class: 'chn' }, [h('span', { class: 'chnr', 'data-role': 'reading', style: 'font-family:' + RT_FONT, text: r || '' }), h('span', { class: 'chnc', text: ch })]));
     });
-    var cur = h('div', { class: 'chcur', 'data-role': 'count' }), rounds = h('span', { 'data-role': 'rounds' }), day = h('span', { 'data-role': 'today' }), total = h('span', { 'data-role': 'total' });
-    var area = h('div', { class: 'chtap', 'data-role': 'tap', onclick: function () { add(1); } }, [name, cur, h('div', { class: 'chsums' }, [rounds, day, total]), dl ? h('div', { class: 'chded', 'data-role': 'ded', lang: script === 'simp' ? 'zh-Hans' : 'zh-Hant', style: 'font-family:' + MX.Draw.uiFam(script), text: dl }) : null]);
+    var cur = h('div', { class: 'chcur', 'data-role': 'count' }), hint = h('div', { class: 'chhint', 'data-role': 'hint', 'aria-live': 'polite' }), full = false, rounds = h('span', { 'data-role': 'rounds' }), day = h('span', { 'data-role': 'today' }), total = h('span', { 'data-role': 'total' });
+    var area = h('div', { class: 'chtap', 'data-role': 'tap', onclick: function () { add(1); } }, [name, cur, hint, h('div', { class: 'chsums' }, [rounds, day, total]), dl ? h('div', { class: 'chded', 'data-role': 'ded', lang: script === 'simp' ? 'zh-Hans' : 'zh-Hant', style: 'font-family:' + MX.Draw.uiFam(script), text: dl }) : null]);
     el.appendChild(area);
     function fit() {
       var w = area.clientWidth - 24, ht = area.clientHeight;
-      name.style.fontSize = Math.max(32, Math.floor(Math.min(w / chars.length / 1.1, ht * 0.28))) + 'px';
-      cur.style.fontSize = Math.max(40, Math.floor(Math.min(w / 4, ht * 0.2))) + 'px';
+      var nf = Math.max(32, Math.floor(Math.min(w / chars.length / 1.1, ht * 0.28))), cf = Math.max(40, Math.floor(Math.min(w / 4, ht * 0.2)));
+      for (var i = 0; i < 12; i++) {       // a short screen (a phone on its side): smaller until everything is on it
+        name.style.fontSize = nf + 'px'; cur.style.fontSize = cf + 'px';
+        var need = 0;
+        Array.prototype.forEach.call(area.children, function (c) { var st = getComputedStyle(c); need += c.offsetHeight + (parseFloat(st.marginTop) || 0); });
+        if (need <= ht || nf <= 24) break;
+        nf = Math.max(24, Math.floor(nf * 0.9)); cf = Math.max(32, Math.floor(cf * 0.9));
+      }
     }
     function paint() {
       var t = tally(key);
-      cur.textContent = t.cur + ' / ' + BEADS;
+      // the 108th tap stays on show as 108 / 108 until the next one (stored: 0 of the next round, as before)
+      cur.textContent = (full ? BEADS : t.cur) + ' / ' + BEADS;
+      hint.textContent = full ? MX.t('滿一輪') : (t.today ? '' : MX.t('輕點任何地方計數'));
+      hint.classList.toggle('full', full);
       rounds.textContent = MX.t('{n} 輪', { n: t.rounds });
       day.textContent = MX.t('今日 {n}', { n: t.today });
       total.textContent = MX.t('累計 {n}', { n: t.total });
     }
     function add(d) {
-      var t = tally(key), full = false;
+      var t = tally(key), round = false;
       if (d > 0) {
         t.cur++; t.total++; t.today++; t.last = Date.now();
-        if (t.cur >= BEADS) { t.cur = 0; t.rounds++; full = true; }
+        if (t.cur >= BEADS) { t.cur = 0; t.rounds++; round = true; }
       } else {
         if (t.total <= 0) return;
         if (t.cur === 0) {          // back over the end of a round
@@ -844,8 +908,9 @@
         t.cur--; t.total--; t.today = Math.max(0, t.today - 1);
       }
       saveTally(key, t);
+      full = round;
       paint();
-      if (full) { try { if (navigator.vibrate) navigator.vibrate(200); } catch (e) { /* ignore */ } }
+      if (round) { try { if (navigator.vibrate) navigator.vibrate(200); } catch (e) { /* ignore */ } }
     }
     on(document, 'keydown', function (e) {
       if (modalOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -857,7 +922,7 @@
     });
     on(window, 'mo-key', function (e) { if (!modalOpen() && (e.detail === 'next' || e.detail === 'prev')) add(1); });
     on(window, 'resize', function () { clearTimeout(L.resize); L.resize = setTimeout(fit, 150); });
-    fit();
     paint();
+    fit();
   }
 })();

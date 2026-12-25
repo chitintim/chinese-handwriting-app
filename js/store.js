@@ -65,34 +65,100 @@
     errCount++;
     if (warned) return;
     warned = true;
-    if (MX.toast) MX.toast(MX.t('儲存失敗（空間不足？）請盡快匯出備份'), 6000);
+    if (MX.toast) MX.toast(MX.t('儲存失敗（空間不足？）請盡快備份'), 6000);
   }
   function idbFailed(k, v, del) {
     idbBad = true;
-    if (!lsWrite(k, v, del)) warn();
+    markSighted(k, del);
+    var ok = lsWrite(k, v, del);
+    if (!ok) warn();
+    return ok;
   }
-  function persist(k, v, del) {
+  // sys:sighted = {key: mark}: entries parked by a session that had read IndexedDB (mergeLsIntoIdb takes them as they are, even while an earlier blind session's sys:blind is
+  // still there). The mark is written first and remembers what was parked under the key before (0 = nothing): if the page dies between the two writes, the old entry is not taken for a sighted one.
+  function sum(s) { var n = 5381; for (var i = 0; i < s.length; i++) n = (n * 33 ^ s.charCodeAt(i)) >>> 0; return s.length + ':' + n; }
+  function markSighted(k, del) {
+    var m, old;
+    try { m = JSON.parse(localStorage.getItem(LSP + 'sys:sighted')) || {}; old = localStorage.getItem(LSP + k); } catch (e) { m = {}; old = null; }
+    if (del ? m[k] === undefined : m[k] !== undefined) return;
+    if (del) delete m[k]; else m[k] = old === null ? 0 : sum(old);
+    lsWrite('sys:sighted', m);
+  }
+  function sighted(k, ls) {
+    var m = ls['sys:sighted'];
+    if (!m || m[k] === undefined) return false;
+    return m[k] === 0 || sum(localStorage.getItem(LSP + k) || '') !== m[k];
+  }
+  // the fields `keep` (the ones the writer did not change) hold what is stored: another tab may have set, changed or removed them since this one read the record
+  function keepFields(v, old, keep) {
+    if (old) keep.forEach(function (f) { if (old[f] !== undefined) v[f] = old[f]; });
+  }
+  // done(ok): whether the write is stored (IndexedDB, or the localStorage fallback)
+  function persist(k, v, del, keep, done) {
+    var fin = function (ok) { if (done) { var d = done; done = null; d(ok); } };
     if (mode === 'idb' && !idbBad) {
       begin();
       try {
-        var tx = db.transaction(ST, 'readwrite'), s = tx.objectStore(ST);
-        if (del) s.delete(k); else s.put(v, k);
-        tx.oncomplete = end;
-        tx.onerror = function () { MX.err(tx.error); idbFailed(k, v, del); end(); };
-        tx.onabort = function () { MX.err(tx.error); idbFailed(k, v, del); end(); };
-      } catch (e) { MX.err(e); idbFailed(k, v, del); end(); }
+        var tx = db.transaction(ST, 'readwrite'), s = tx.objectStore(ST), over = false;
+        var failed = function () { if (over) return; over = true; MX.err(tx.error); fin(idbFailed(k, v, del)); end(); };
+        if (del) s.delete(k);
+        else if (keep) {       // read and write in one transaction: what is stored now, not what this tab last read
+          var g = s.get(k);
+          g.onsuccess = function () { try { keepFields(v, g.result, keep); s.put(v, k); } catch (e) { MX.err(e); tx.abort(); } };
+        } else s.put(v, k);
+        tx.oncomplete = function () { over = true; fin(true); end(); };
+        tx.onerror = failed;
+        tx.onabort = failed;
+      } catch (e) { MX.err(e); fin(idbFailed(k, v, del)); end(); }
     } else if (mode === 'idb' || mode === 'ls') {
-      if (!lsWrite(k, v, del)) warn();
-    }
+      if (keep) { try { keepFields(v, JSON.parse(localStorage.getItem(LSP + k)), keep); } catch (e) { MX.err(e); } }
+      if (mode === 'idb') markSighted(k, del);
+      var ok = lsWrite(k, v, del);
+      if (!ok) warn();
+      fin(ok);
+    } else fin(false);
   }
-  // Entries parked in localStorage (IndexedDB timed out or failed earlier) are newer than what IndexedDB holds.
+  // ---- entries parked in localStorage (IndexedDB timed out or failed earlier). Two kinds of session park: one that had read IndexedDB and then lost it (sighted: its entries are what
+  // is stored next, as they are), and one that never opened it (sys:blind, Model.init): that one saw nothing of what is stored, so what it wrote is laid over it with care.
+  function obj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function stamp(c) { return Math.max(c.updatedAt || 0, c.completedAt || 0, c.archivedAt || 0, c.createdAt || 0); }
+  function copyOf(o, o2, o3) { var t = {}; [o, o2, o3].forEach(function (s) { if (s) Object.keys(s).forEach(function (k) { t[k] = s[k]; }); }); return t; }
+  // what to store for parked entry k (undefined = keep what IndexedDB holds); `db` = IndexedDB's entries, `ls` = the parked ones
+  function parked(k, ls, db) {
+    var p = ls[k], s = db[k], blind = sighted(k, ls) ? undefined : ls['sys:blind'];
+    if (k === 'sys:blind' || k === 'sys:sighted') return undefined;
+    // nothing of the user's is stored (a new device whose first start was slow): everything parked is all there is
+    if (db.settings === undefined && db.schema === undefined && !Object.keys(db).some(function (x) { return x.indexOf('copy:') === 0; })) return p;
+    if (k === 'schema' || k === 'sys:uiLang') return undefined;       // the schema mark and the detected language never replace the real data's
+    if (k === 'settings' && blind) {       // only the fields the user changed in that session
+      var changed = blind.changed || [], out = copyOf(s);
+      if (!obj(p) || !changed.length) return undefined;
+      changed.forEach(function (f) { out[f] = f === 'picked' && obj(p[f]) ? copyOf(out[f], p[f]) : p[f]; });
+      return out;
+    }
+    if (s === undefined || !blind) return p;
+    if (k.indexOf('textcfg:') === 0 && obj(s) && obj(p)) return copyOf(s, p);
+    if (k.indexOf('copy:') === 0 && obj(s) && obj(p)) {       // never over a newer or a fuller copy
+      if (stamp(s) > stamp(p) || (s.filled || 0) > (p.filled || 0)) return undefined;
+      ['sig', 'pen', 'ded', 'dedOwn'].forEach(function (f) { if (p[f] === undefined && s[f] !== undefined) p[f] = s[f]; });
+      return p;
+    }
+    if (k.indexOf('ink:') === 0) {
+      var ck = 'copy:' + k.slice(4, k.lastIndexOf(':'));
+      if ((s.length || 0) > (p && p.length || 0) || (obj(db[ck]) && obj(ls[ck]) && stamp(db[ck]) > stamp(ls[ck]))) return undefined;
+    }
+    if (k.indexOf('sys:cleared:') === 0 && obj(s) && obj(p) && s.at > p.at) return undefined;
+    return p;
+  }
   function mergeLsIntoIdb() {
     if (!lsAvailable()) return;
-    var ls = loadAllLs(), keys = Object.keys(ls);
+    var ls = loadAllLs(), keys = Object.keys(ls), was = {};
     if (!keys.length) return;
-    keys.forEach(function (k) { mem[k] = ls[k]; persist(k, ls[k], false); });
+    Object.keys(mem).forEach(function (k) { was[k] = mem[k]; });
+    keys.forEach(function (k) { var v = parked(k, ls, was); if (v !== undefined) { mem[k] = v; persist(k, v, false); } });
     Store.idle().then(function () {
       if (idbBad) return;
+      keys.sort(function (a, b) { return /^sys:(blind|sighted)$/.test(a) - /^sys:(blind|sighted)$/.test(b); });       // the two marks go last
       keys.forEach(function (k) { try { localStorage.removeItem(LSP + k); } catch (e) { /* ignore */ } });
     });
   }
@@ -115,7 +181,8 @@
     mode: function () { return mode; },
     writeErrors: function () { return errCount; },
     get: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : undefined; },
-    set: function (k, v) { mem[k] = v; persist(k, v, false); },
+    // o = {keep: [fields of the stored record to hold on to when v has none], done: function (ok)}
+    set: function (k, v, o) { mem[k] = v; persist(k, v, false, o && o.keep, o && o.done); },
     del: function (k) { delete mem[k]; persist(k, null, true); },
     keys: function (prefix) { return Object.keys(mem).filter(function (k) { return k.indexOf(prefix || '') === 0; }); },
     idle: function () { return new Promise(function (res) { if (pending === 0) res(); else waiters.push(res); }); },

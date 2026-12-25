@@ -14,7 +14,7 @@
     return m === 'phone' || m === 'tablet' ? m : 'auto';
   }
   // The platform: ios = iPhone / iPad / iPod (an iPad in desktop-site mode reports itself as a Mac with a touch screen), standalone = launched from the Home Screen (no browser UI).
-  // D.force (tests) overrides single fields.
+  // android = an Android browser or WebView (the APK card of 首頁 is for the browser there). D.force (tests) overrides single fields.
   function detect() {
     var ua = navigator.userAgent || '', mt = navigator.maxTouchPoints || 0, st = false;
     try { st = navigator.standalone === true || !!(window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)); } catch (e) { st = false; }
@@ -22,7 +22,7 @@
     var fine = false;
     try { fine = !!(window.matchMedia && matchMedia('(any-pointer: fine)').matches); } catch (e) { fine = false; }
     var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && mt > 1);
-    return { ios: ios, standalone: st, desktop: !ios && mt === 0 && fine };
+    return { ios: ios, standalone: st, desktop: !ios && mt === 0 && fine, android: /Android/i.test(ua) };
   }
   var D = MX.Device = {
     LIMIT: LIMIT,
@@ -33,8 +33,13 @@
       if (f) Object.keys(f).forEach(function (k) { e[k] = f[k]; });
       return e;
     },
-    // 螢幕類型 default: an e-ink tablet is what the app was made for; iPhones / iPads / phone-sized screens are ordinary LCD / OLED screens
-    defaultScreen: function () { return D.env().ios || D.isPhone() ? 'normal' : 'eink'; },
+    // 螢幕類型 default of a NEW device (a stored choice stays): an e-ink tablet is what the app was made for; iPhones / iPads / phone-sized screens and laptops are ordinary LCD / OLED
+    // screens. window.__MX_SCREEN (tests): what a desktop test browser counts as, since most tests stand in for the e-ink tablet.
+    defaultScreen: function () {
+      var e = D.env();
+      if (e.desktop) return window.__MX_SCREEN || 'normal';
+      return e.ios || D.isPhone() ? 'normal' : 'eink';
+    },
     // iOS Safari (not installed to the Home Screen): the browser may delete site data after about 7 days without a visit; a Home Screen web app is exempt
     needsInstallTip: function () {
       var e = D.env();
@@ -86,7 +91,24 @@
       de.style.setProperty('--app-h', window.innerHeight + 'px');
       de.style.setProperty('--app-w', window.innerWidth + 'px');
       if (MX.Model && MX.Model.applyEdge) MX.Model.applyEdge();
+      if (!ph) D.safeEdges();
       return changed;
+    },
+    // tablet and laptop: the edge margins (a percentage of the screen, set by Model.applyEdge) are never smaller than the safe area (notch, home indicator). The phone's carry it already.
+    safeInsets: function () {
+      var d = document.createElement('div');
+      d.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+      document.documentElement.appendChild(d);
+      var s = getComputedStyle(d), r = { top: parseFloat(s.paddingTop) || 0, right: parseFloat(s.paddingRight) || 0, bottom: parseFloat(s.paddingBottom) || 0, left: parseFloat(s.paddingLeft) || 0 };
+      d.remove();
+      return r;
+    },
+    safeEdges: function () {
+      var st = document.documentElement.style, inset = D.safeInsets();
+      [['--edge-b', 'bottom'], ['--edge-t', 'top'], ['--edge-l', 'left'], ['--edge-r', 'right']].forEach(function (k) {
+        var v = st.getPropertyValue(k[0]).trim();
+        if (v && inset[k[1]] > 0 && v.indexOf('env(') < 0) st.setProperty(k[0], 'max(' + v + ', env(safe-area-inset-' + k[1] + ', 0px))');
+      });
     },
     // fn(isPhone) is called (debounced) when a resize / rotation / setting change flips the mode
     onChange: function (fn) { listeners.push(fn); },

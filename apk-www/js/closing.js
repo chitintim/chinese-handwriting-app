@@ -35,6 +35,17 @@
   }
   var SUFFIX = { jing: ['敬書', '敬书'], lu: ['恭錄', '恭录'], mu: ['沐手敬書', '沐手敬书'] };
 
+  var SIG_DATE = ['gz', 'ce', 'none'], SIG_WORD = ['jing', 'lu', 'mu', 'shu', 'lin'];
+  // the typed-signature overrides an old device kept for exports (copy.sig.x), cleaned; undefined when there is none
+  function cleanX(x) {
+    var o = {}, any = false;
+    if (!x || typeof x !== 'object') return undefined;
+    if (SIG_DATE.indexOf(x.date) >= 0) { o.date = x.date; any = true; }
+    if (SIG_WORD.indexOf(x.word) >= 0) { o.word = x.word; any = true; }
+    if (typeof x.hui === 'boolean') { o.hui = x.hui; any = true; }
+    return any ? o : undefined;
+  }
+
   MX.Closing = {
     CJK_RE: CJK_RE,
     cnNum: cnNum,
@@ -73,6 +84,8 @@
       return to ? { to: to, wish: MX.Closing.DED_WISH.indexOf(v.wish) >= 0 ? v.wish : 'pure' } : null;
     },
     dedSetting: function () { var st = (MX.Model && MX.Model.settings) || {}; return MX.Closing.dedOf({ to: st.dedTo, wish: st.dedWish }); },
+    // 誦經 · 念佛 has its own (settings.chantDed, set in the reader's 選項); until it is set there, the one of 設定
+    chantDed: function () { var st = (MX.Model && MX.Model.settings) || {}; return st.chantDed || { to: st.dedTo, wish: st.dedWish }; },
     dedWord: function (script) { return script === 'simp' ? '回向' : '迴向'; },
     dedLine: function (script, ded, punct) {
       var d = MX.Closing.dedOf(ded), sc = script === 'simp' ? 1 : 0;
@@ -95,12 +108,40 @@
       } else out.push(name + (o.word === 'lin' ? (sc === 'simp' ? '临' : '臨') : (sc === 'simp' ? '书' : '書')));
       return out;
     },
-    // the 落款 lines for a copy of `text` from the settings (name, date style, closing word, 弟子, 迴向) and the copy (script, start date, 落款 on/off)
+    // ---- a copy's signature (docs/SPEC.md "Written is written"): {name, date: 'gz' | 'ce' | 'none', word, dizi, hui, x?}. A copy follows the settings until it is frozen
+    // (Model.freezeSig: first stroke in a 落款 cell, finishing, archiving, an edit of the copy's own signature). x = {date?, word?, hui?} applies to exports only.
+    sigOf: function (v) {
+      v = v && typeof v === 'object' ? v : {};
+      var o = {
+        name: Array.from(String(v.name || '').replace(/\s+/g, '')).slice(0, 20).join(''),
+        date: SIG_DATE.indexOf(v.date) >= 0 ? v.date : 'gz', word: SIG_WORD.indexOf(v.word) >= 0 ? v.word : '',
+        dizi: v.dizi !== false, hui: !!v.hui
+      }, x = cleanX(v.x);
+      if (x) o.x = x;
+      return o;
+    },
+    // the signature the settings give (st = a settings object; default: the app's)
+    sigSetting: function (st) {
+      st = st || (MX.Model && MX.Model.settings) || {};
+      return MX.Closing.sigOf({ name: st.name, date: st.sigDate, word: st.sigWord, dizi: st.sigDizi, hui: st.sigHui });
+    },
+    sigFrozen: function (sig) { return !!sig && typeof sig === 'object' && typeof sig.name === 'string'; },
+    // what a copy is signed with now: its own frozen signature, else the settings (keeping the copy's export overrides)
+    sigFor: function (copy) {
+      var s = copy && copy.sig;
+      if (MX.Closing.sigFrozen(s)) return MX.Closing.sigOf(s);
+      var o = MX.Closing.sigSetting(), x = cleanX(s && s.x), scr = s && s.scr;
+      if (scr) o = MX.Closing.sigOf({ name: o.name, date: scr.date, word: scr.word, dizi: o.dizi, hui: scr.hui });       // from before an upgrade (Model.backfill)
+      if (x) o.x = x;
+      return o;
+    },
+    // the 落款 lines for a copy of `text`: its signature (sigFor) and the copy (script, start date, 落款 on/off, 迴向)
     signFor: function (copy, text) {
-      var st = (MX.Model && MX.Model.settings) || {}, cfg = copy.cfg || {};
+      var cfg = copy.cfg || {};
       if (!cfg.sign) return [];
-      return MX.Closing.signLines({ script: cfg.script, name: st.name, date: copy.createdAt, buddhist: !!text && text.category === 'buddhist',
-        style: st.sigDate || 'gz', word: st.sigWord, dizi: st.sigDizi, hui: st.sigHui, ded: copy.ded });
+      var s = MX.Closing.sigFor(copy);
+      return MX.Closing.signLines({ script: cfg.script, name: s.name, date: copy.createdAt, buddhist: !!text && text.category === 'buddhist',
+        style: s.date, word: s.word, dizi: s.dizi, hui: s.hui, ded: copy.ded });
     },
     // Lunar-calendar date line such as 歲次丙午年九月 (falls back to Gregorian month).
     dateLine: function (script, d) {

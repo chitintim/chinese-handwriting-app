@@ -7,9 +7,8 @@
   // as soon as it is (Draw.fontsReady), never twice for a stale state. docs/SPEC.md revision 19.
   //   Sample.modes(get, set, o)   three cells of one character: 描 / 臨 / 默, each a button (tap = set(mode); set() stores it and calls update()); o.compact, o.chars (['永'])
   //   Sample.cells(get, o)        a 2 x 2 block of cells in the current font / 描紅樣式 / 格線形狀 / 格線 / 外框 / 方向 / 格大小; o.compact, o.chars
-  //   Sample.brush(get, o)        the 輕 / 平常 / 重 strokes at the current 筆觸 / 粗細 / 筆壓幅度 + a small pad to try the brush
   // Each returns {el, update(), setChars(list)}.
-  var MX = window.MX, h = MX.h, Draw = MX.Draw, Layout = MX.Layout, Ink = MX.Ink;
+  var MX = window.MX, h = MX.h, Draw = MX.Draw, Layout = MX.Layout;
   var Sm = MX.Sample = {};
 
   Sm.MODES = [['trace', '描', '灰字打底，沿著描'], ['copy', '臨', '範字在角落，對著寫'], ['recall', '默', '不給範字，憑記憶寫（可按提示）']];
@@ -97,68 +96,6 @@
       box.setAttribute('data-v', [cfg.script, cfg.grid, cfg.guide, cfg.box, dir, cfg.size, (g.st || {}).tplStyle, (g.st || {}).tplFont, (g.st || {}).gridLook, ready ? 1 : 0].join());
     };
     self.setChars = function (list) { if (list && list.length) { self.chars = list.slice(0, 4); self.update(); } };
-    self.update();
-    return self;
-  };
-
-  // ------------------------------------------------------------------ the brush
-  var PAD_SC = 0.14;      // ctx px per 1/1000 cell: the pad is drawn as if it were a cell of 140 css px (about a 6 x 8 cell of the tablet layout)
-  Sm.brush = function (get, o) {
-    o = o || {};
-    var st0 = get().st, ws = MX.Form.widthSample(st0), W = Math.max(200, Math.min(560, window.innerWidth - 56)), HH = 112;
-    var cv = h('canvas', { class: 'padcv', 'data-role': 'brush-try', style: 'width:' + W + 'px;height:' + HH + 'px' });
-    cv.style.touchAction = 'none';
-    var ps = { strokes: [], cur: null, cap: new Ink.Sampler(), ctx: null, kx: 1 };
-    var clear = h('button', { type: 'button', text: MX.t('清除'), 'data-act': 'try-clear', onclick: function () { ps.strokes = []; paintAll(); } });
-    var box = h('div', { class: 'smp sbrush', 'data-role': 'sample-brush' }, [ws.el, h('div', { class: 'note', text: MX.t('在下面框裡試寫（用目前的筆觸，改設定會用同一筆重畫）：') }), h('div', { class: 'frame' }, [cv]), h('div', { class: 'btnrow' }, [clear])]);
-    var self = { el: box };
-    function style() { return Ink.style(get().st); }
-    function setup() {
-      var d = window.devicePixelRatio || 1;
-      cv.width = Math.round(W * d); cv.height = Math.round(HH * d);
-      ps.kx = cv.width / W; ps.ctx = cv.getContext('2d'); ps.ctx.setTransform(ps.kx, 0, 0, ps.kx, 0, 0);
-    }
-    function paintAll() {
-      ps.ctx.clearRect(0, 0, W, HH);
-      var S = style();
-      ps.strokes.forEach(function (s) { Ink.paintStroke(ps.ctx, s, 0, 0, PAD_SC, S, '#000', { px: ps.kx }); });
-    }
-    function map(ev) { var r = cv.getBoundingClientRect(); return [Math.round((ev.clientX - r.left) / PAD_SC), Math.round((ev.clientY - r.top) / PAD_SC)]; }
-    function feed() {
-      var c = ps.cur, pts = ps.cap.pts, n = pts.length / 6, k;
-      for (k = c.fed; k < n; k++) c.pen.add(pts[k * 6], pts[k * 6 + 1], pts[k * 6 + 2], pts[k * 6 + 3], pts[k * 6 + 4], pts[k * 6 + 5]);
-      if (n > c.fed) { c.fed = n; c.pen.draw(); }
-    }
-    cv.addEventListener('pointerdown', function (e) {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      e.preventDefault();
-      try { cv.setPointerCapture(e.pointerId); } catch (x) { /* synthetic */ }
-      ps.cap.reset();
-      ps.cur = { id: e.pointerId, fed: 0, pen: Ink.pen(ps.ctx, 0, 0, PAD_SC, style(), { px: ps.kx }) };
-      ps.cap.take(e, map);
-      feed();
-    });
-    function move(e) { if (ps.cur && e.pointerId === ps.cur.id && ps.cap.take(e, map)) feed(); }
-    cv.addEventListener('pointermove', move);
-    function up(e) {
-      var c = ps.cur;
-      if (!c || e.pointerId !== c.id) return;
-      if (e.type === 'pointerup') { ps.cap.end(e, map); feed(); c.pen.end(); }
-      ps.cur = null;
-      if (ps.cap.pts.length) { ps.strokes.push(ps.cap.pts.slice()); if (ps.strokes.length > 4) ps.strokes.shift(); }
-    }
-    cv.addEventListener('pointerup', up);
-    cv.addEventListener('pointercancel', up);
-    cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    self.update = function () {
-      ws.update();
-      setup();
-      paintAll();
-      var st = get().st;
-      box.setAttribute('data-v', [st.brush, st.inkWidth, st.pressRange, st.stab, st.pressure, ps.strokes.length].join());
-    };
-    self.setChars = function () { /* a stroke has no characters */ };
-    self.pad = ps;
     self.update();
     return self;
   };

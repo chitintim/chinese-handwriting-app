@@ -404,8 +404,8 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_STORAGE) {
             boolean ok = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-            Toast.makeText(this, ok ? Lang.s(this, "已允許儲存權限，請再按一次匯出", "已允许存储权限，请再按一次导出", "Storage permission granted; tap Export again")
-                    : Lang.s(this, "未允許儲存權限，無法匯出", "未允许存储权限，无法导出", "Storage permission denied; cannot export"), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, ok ? Lang.s(this, "已允許儲存權限，請再按一次儲存", "已允许存储权限，请再按一次保存", "Storage permission granted; tap Save again")
+                    : Lang.s(this, "未允許儲存權限，無法儲存", "未允许存储权限，无法保存", "Storage permission denied; cannot save"), Toast.LENGTH_LONG).show();
         }
     }
 

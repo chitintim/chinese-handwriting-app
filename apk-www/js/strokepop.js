@@ -159,7 +159,8 @@
         h('div', { class: 'sprow pos' }, [h('div', { class: 'sppos', 'data-role': 'stroke-pos', text: MX.t('第 {i} / {n} 字', { i: i + 1, n: N }) }), ctx])
       ]);
     }
-    function start() { if (settings().strokeMode === 'step') toStatic(P.rec.n); else play(); }
+    function still() { try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
+    function start() { if (settings().strokeMode === 'step' || still()) toStatic(P.rec.n); else play(); }
     function loadChar(ch) {
       stopTimer();
       var tok = ++P.tok;
