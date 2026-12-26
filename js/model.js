@@ -14,6 +14,7 @@
     autoNotes: true, sideNotes: false, strokeTap: true, strokeSpeed: 'mid',
     layoutMode: 'auto', inputMode: 'auto', phoneAuto: true, lowLat: 'auto',
     uiLang: '',               // interface language (docs/SPEC.md revision 22): 'trad' | 'simp' | 'en'; device-level (kept out of a backup like inputMode); '' = not chosen yet (first start detects it)
+    textSize: 's',          // 介面字大小: 's' | 'l' | 'xl' (MX.textScale); this device's own, like screenType (backup.js ownScreen)
     cfgDefault: null          // 新字帖預設: the copy choices (CFG_KEYS) a text that was never started begins with; null = the built-in DEF_CFG
   };
   var DEF_CFG = {
@@ -184,6 +185,9 @@
       // 介面語言 (繁 / 简 / EN): a device with data keeps 繁 as before, a new device follows the browser language
       var lang = (raw && typeof raw === 'object' && raw.uiLang) || Store.get('sys:uiLang');
       M.settings.uiLang = MX.I18n.start(lang, !!raw || Store.keys('copy:').length > 0);
+      // IndexedDB did not open and nothing stored says a size: the mirror of index.html. It goes into `base` below, so it is no change of this session
+      if (!idb && !(raw && raw.textSize)) { try { var ts = localStorage.getItem('mx:textSize'); if (ts === 'l' || ts === 'xl') M.settings.textSize = ts; } catch (e) { /* no storage */ } }
+      MX.applyTextSize(M.settings.textSize);
       M.settings.picked = assign({}, M.settings.picked);      // own copy (never the DEF_SETTINGS object)
       if (M.settings.tplStyle === 'dotted') M.settings.tplStyle = 'dots';   // older builds: dotted outline -> halftone dots
       if (MX.Device) MX.Device.apply(); else M.applyEdge();

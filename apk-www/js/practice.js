@@ -217,6 +217,7 @@
     });
     S.top.appendChild(row);
     S.chooser = row;
+    if (MX.textScale() > 1) fitOne(row, row, MX.textScale());
   }
   function closeChooser() {
     if (!S || !S.chooser) return;
@@ -385,6 +386,70 @@
     if (S.status) S.status.textContent = '';
   }
   function buzz() { try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) { /* not available (iOS Safari) */ } }
+  // ---- 介面字大小 on the writing screen: the page (cells, page breaks, canvas) is the same at every size, so the bars keep their height. Their text takes the largest size up to the chosen one
+  // at which nothing in them spills, is cut or makes them taller than at 標準 (the value is --ts on the bar itself). A group is fitted as one; the next button and the phone's title
+  // (and each button of a tablet's side column) on their own.
+  function spills(e) {
+    if (e.scrollWidth > e.clientWidth + 1) return true;
+    var r = e.getBoundingClientRect(), g = document.createRange();
+    g.selectNodeContents(e);
+    return Array.prototype.some.call(g.getClientRects(), function (t) { return t.width > 0 && (t.left < r.left - 1 || t.right > r.right + 1 || t.top < r.top - 3 || t.bottom > r.bottom + 3); });
+  }
+  function barState(box, skip) {
+    var r = box.getBoundingClientRect(), parts = [box].concat(Array.prototype.slice.call(box.querySelectorAll('button,.ctr,.ptitle,.al')));
+    return { h: box.offsetHeight, sh: box.scrollHeight, bad: parts.map(function (e) {
+      if (e.classList.contains('cx') || (skip && e.classList.contains(skip))) return false;
+      var b = e.getBoundingClientRect();
+      return (e !== box && b.width > 0 && (b.right > r.right + 1 || b.left < r.left - 1)) || (e !== box && spills(e)) || (e === box && e.scrollWidth > e.clientWidth + 1);
+    }) };
+  }
+  function fitOne(el, box, scale, skip) {
+    el.style.setProperty('--ts', '1');
+    var base = barState(box, skip), s, now;
+    for (s = scale; s > 1.001; s = Math.round((s - 0.05) * 100) / 100) {
+      el.style.setProperty('--ts', String(s));
+      now = barState(box, skip);
+      if (now.h <= base.h && now.sh <= Math.max(base.sh, box.clientHeight) && now.bad.every(function (x, i) { return !x || base.bad[i]; })) return s;
+    }
+    el.style.setProperty('--ts', '1');
+    return 1;
+  }
+  // one fit serves the whole copy: it is made with the longest the counter, the 自動 pill and each word of the next button can get, and the smallest size wins
+  function fitBars(force) {
+    if (!S || !S.bar) return;
+    var scale = MX.textScale();
+    if (scale === 1) return;       // (the size is changed in 設定: the bars are built anew afterwards)
+    var key = [window.innerWidth, window.innerHeight, scale, S.root.className].join('|');
+    if (!force && S.fitKey === key) return;
+    S.fitKey = key;
+    var held = [], hold = function (el, text) { if (!el) return; held.push([el, Array.prototype.slice.call(el.childNodes)]); el.textContent = text; };
+    var n = String(S.cells.length).replace(/./g, '8');
+    hold(S.counter, n + ' / ' + n);
+    hold(S.pill && S.pill.firstChild, MX.t('自動 {state}', { state: MX.t('關') }));
+    hold(S.nextLabel, '');
+    var words = S.readOnly ? [nextWord('next')] : [nextWord('next'), nextWord('finish'), nextWord('done'), MX.t('還有 {n} 字', { n: S.cells.length })];
+    var state = S.btnNext.getAttribute('data-state'), states = S.readOnly ? ['next'] : ['next', 'finish', 'done', 'gaps'];
+    var side = !S.phone && S.root.className.indexOf('land') >= 0, bars = S.phone ? [S.top, S.bar] : [S.bar], least = [];
+    words.forEach(function (word, w) {
+      S.nextLabel.textContent = word;
+      S.btnNext.setAttribute('data-state', states[w]);
+      var i = 0, keep = function (e, s) { least[i] = { e: e, s: w ? Math.min(least[i].s, s) : s }; i++; };
+      bars.forEach(function (bar) {
+        var own = Array.prototype.slice.call(bar.querySelectorAll(side ? 'button,.ctr' : '.nx,.ptitle'));
+        bar.style.removeProperty('--ts');
+        own.forEach(function (e) { e.style.setProperty('--ts', '1'); });
+        if (side) { own.forEach(function (e) { keep(e, fitOne(e, bar, scale)); }); return; }
+        bar.style.setProperty('--ts', '1');       // the bar as at 標準
+        var title = own.filter(function (e) { return e.classList.contains('ptitle'); })[0];
+        var group = fitOne(bar, bar, scale, title && spills(title) ? 'ptitle' : null);       // a title that is cut at 標準 too does not hold the buttons back
+        keep(bar, group);
+        own.forEach(function (e) { keep(e, fitOne(e, bar, e.classList.contains('nx') ? scale : group)); });
+      });
+    });
+    least.forEach(function (x) { x.e.style.setProperty('--ts', String(x.s)); });
+    S.btnNext.setAttribute('data-state', state);
+    held.forEach(function (x) { x[0].textContent = ''; x[1].forEach(function (c) { x[0].appendChild(c); }); });
+  }
   function buildBar() {
     if (S.phone) { buildPhoneBar(); return; }
     var land = S.root.className.indexOf('land') >= 0;
@@ -587,6 +652,9 @@
     var land = window.innerWidth >= window.innerHeight;
     S.root.className = 'practice ' + (land ? 'land' : 'port') + (S.phone ? ' phone' : '');
     buildBar();
+    S.fitKey = null;
+    fitBars();
+    if (MX.textScale() > 1 && document.fonts && document.fonts.status === 'loading') { var was = S; document.fonts.ready.then(function () { if (S === was) fitBars(true); }); }       // the widths change with the font
     syncStrip();
     syncBai();
     var bai = S.bai ? S.bai.el : null;
@@ -696,6 +764,7 @@
       setAttr(S.root, 'data-cell', S.pages[S.pageIdx][0]);
       fillCtx();
     }
+    fitBars();
   }
 
   // ------------------------------------------------------------------ navigation

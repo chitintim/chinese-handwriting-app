@@ -657,6 +657,7 @@ MX.I18n.addEn({
   "已刪除": "Deleted",
   "備份這篇文本的全部作品": "Back up all works of this text",
   "介面語言": "Interface language",
+  "介面字大小": "Text size",
   "繁體中文": "繁體中文",
   "简体中文": "简体中文",
   "誦經 · 念佛": "Chanting",

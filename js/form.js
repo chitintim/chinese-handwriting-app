@@ -53,6 +53,7 @@
       { k: 'edgeBottom', label: '邊緣留白 下', opts: [['0', '0%'], ['2', '2%'], ['3.5', '3.5%'], ['5', '5%'], ['8', '8%']] },
       { k: 'edgeSide', label: '邊緣留白 左右上', opts: [['0', '0%'], ['1', '1%'], ['2', '2%'], ['3', '3%']] },
       { k: 'uiLang', label: '介面語言', lang: true, opts: [['trad', '繁體中文'], ['simp', '简体中文'], ['en', 'English']] },
+      { k: 'textSize', label: '介面字大小', opts: [['s', '標準'], ['l', '大'], ['xl', '特大']] },
       { k: 'libScript', label: '抄寫文字繁簡', pick: true, opts: [['trad', '繁體'], ['simp', '简体']] },
       { k: 'sideNotes', label: '旁邊顯示', opts: ONOFF }
     ],
@@ -275,6 +276,7 @@
           return choice('邊緣留白', eopts, cur, function (v) { if (EDGE[v]) { st.edgeBottom = EDGE[v][0]; st.edgeSide = EDGE[v][1]; save(); } }, function () { return !D.isPhone() && !D.env().desktop; });
         case 'scriptAll': case 'libScript': return choice('抄寫文字繁簡', [['trad', '繁體'], ['simp', '简体']], function () { return st.libScript; }, function (v) { M.setScriptAll(v); if (cfg && !copy) cfg.script = v; });
         case 'input': case 'inputMode': return { when: function () { return D.hasInputChoice(); }, row: function (change) { return mk('書寫工具', F.inputSeg(st, function (v) { save(); change(k, v); })); } };
+        case 'textSize': return choice(field(k).label, field(k).opts, function () { return st.textSize === 'l' || st.textSize === 'xl' ? st.textSize : 's'; }, function (v) { st.textSize = v; save(); MX.applyTextSize(v); });
         case 'uiLang': return choice(field(k).label, field(k).opts, function () { return MX.I18n.lang; }, function (v) { MX.I18n.set(v); });
         case 'screenType': case 'layoutMode': case 'tplFont': case 'tplStyle': return setting(field(k).label, field(k).opts);
         case 'tplTone': return setting('範字深淺', field(k).opts);

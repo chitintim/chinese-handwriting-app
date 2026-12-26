@@ -59,7 +59,7 @@
     }
     function jump(id) { el.scrollTop = sections[id].offsetTop - top.offsetHeight - 4; }
 
-    section('lang', '語言', null, [rows(['uiLang', 'scriptAll'])]);
+    section('lang', '語言', null, [rows(['uiLang', 'textSize', 'scriptAll'])]);
 
     var width = F.widthSample(st);
     samples.push(width);

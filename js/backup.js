@@ -88,8 +88,8 @@
     return MX.t('不認識的資料');
   }
 
-  // the screen type, layout mode and edge margins fit the device they were set on: a restore never takes them from a file (that device may be another one)
-  var SCREEN_KEYS = ['screenType', 'layoutMode', 'edgeBottom', 'edgeSide'];
+  // the screen type, layout mode, edge margins and 介面字大小 fit the device they were set on: a restore never takes them from a file (that device may be another one)
+  var SCREEN_KEYS = ['screenType', 'layoutMode', 'edgeBottom', 'edgeSide', 'textSize'];
   function ownScreen(st) {
     SCREEN_KEYS.forEach(function (k) { if (Model.settings && Model.settings[k] !== undefined) st[k] = Model.settings[k]; else delete st[k]; });
   }
@@ -483,7 +483,7 @@
       if (rep.kind === 'partial') throw new Error(STR.replaceOnlyFull);
       var here = B.workCount();
       if (!Object.keys(rep.valid).length || (rep.counts.copies === 0 && here > 0)) throw new Error(STR.noReplaceEmpty);
-      var keep = Model.settings && Model.settings.inputMode, keepLang = Model.settings && Model.settings.uiLang, old = Store.exportAll(), valid = Object.assign({}, rep.valid);
+      var keep = Model.settings && Model.settings.inputMode, keepLang = Model.settings && Model.settings.uiLang, keepSize = Model.settings && Model.settings.textSize, old = Store.exportAll(), valid = Object.assign({}, rep.valid);
       if (isObj(valid.settings)) { valid.settings = Object.assign({}, valid.settings); delete valid.settings.uiLang; ownScreen(valid.settings); }
       // copies without sig / pen: an older file with its own settings is migrated after the import (Model.migrate); else they are filled here, from the file's settings or this device's
       var fill = !isObj(valid.settings) || valid.schema >= 9 ? B.fileSettings(valid) : null;
@@ -497,7 +497,9 @@
         B.reload();
         if (keep) Model.settings.inputMode = keep;
         if (keepLang) { Model.settings.uiLang = keepLang; MX.I18n.apply(keepLang); }
-        if (keep || keepLang) Model.saveSettings();
+        var sized = keepSize && keepSize !== 's' && Model.settings.textSize !== keepSize;       // a file without settings
+        if (sized) { Model.settings.textSize = keepSize; MX.applyTextSize(keepSize); }
+        if (keep || keepLang || sized) Model.saveSettings();
       } catch (e) {
         try { Store.importAll(old); B.reload(); } catch (e2) { MX.err(e2); }
         e.restored = true;

@@ -11,7 +11,7 @@
      after activation (and when the page asks, 'precache-more'): never part of install, skipped with Save-Data. A cached library file or font
      chunk that is unchanged (HASH; the chunk names) is not fetched again by a later release.
    Not cached: the download page (download/), the APK link (cross-origin), apk-www/ and android/ (not part of the app). */
-var CACHE = 'moxie-2bce111b9c';
+var CACHE = 'moxie-5adc43b39b';
 var DATA = 'moxie-data';
 var FILES = [
  "./",

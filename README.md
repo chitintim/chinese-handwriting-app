@@ -294,6 +294,7 @@ Fonts are subsets with only the needed characters, renamed MoUKai / MoTWKai / Mo
 
 From the [Releases](https://github.com/chitintim/chinese-handwriting-app/releases) tags.
 
+- **v0.16.0** **Larger interface text**: 設定 has a new 介面字大小 (標準 / 大 / 特大) for menus, buttons, lists and notes, for readers who need them bigger; the writing page, your ink and saved pictures stay exactly as they were.
 - **v0.15.0** **A simpler app**: far fewer options in view; 開始 goes straight to writing; a copy is finished only when you press 完成, then offers the next chapter, saving an image and a dedication; one button bar with everything else under 更多; cleared writing can be brought back; an update that cannot finish leaves the old version working; your settings survive a slow start and restoring a backup keeps this device's screen settings; finger writing is never removed by itself; the Back button closes what is open; finished work keeps its own signature and brush whatever you change later; chanting has its own dedication name and larger type on phones; backups are now 備份全部 / 從備份還原; and the app opens with much less to download.
 - **v0.14.0** **迴向給**: enter a name and the merit is dedicated in one line, 「迴向○○○往生淨土」 (or 福慧增長): in the 落款 of a sutra you copy, and after the 迴向偈 when you finish chanting. Each copy keeps its own; the name stays on your device. The home card can be folded to one line (收起 / 展開), and stays that way.
 - **v0.13.1** The words on the home card, in 關於與隨喜 and at the top of this page, in memory of Mom.

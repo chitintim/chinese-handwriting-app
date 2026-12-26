@@ -76,6 +76,15 @@
   }
   function dateOf(ts) { return ts ? MX.fmtDate(ts) : '—'; }
 
+  // 介面字大小 above 標準: rows grow with their text, so a list counts with the height they really have (the tallest, with its margin). box = where they will be drawn; left empty.
+  function tallest(box, rows) {
+    if (!rows.length) return 0;
+    rows.forEach(function (r) { box.appendChild(r); });
+    fitTitles(box);
+    var max = rows.reduce(function (m, r) { return Math.max(m, r.offsetHeight + (parseFloat(getComputedStyle(r).marginBottom) || 0)); }, 0);
+    rows.forEach(function (r) { box.removeChild(r); });
+    return max;
+  }
   // ---- paged lists (no scrolling on e-ink): as many rows as fit below what is already on the screen. A list is re-rendered in place (search, sort, pager) and keeps its state
   // in the URL (MX.nav.amend: Back never steps through pages). o = {state:{p,...}, rows(state)->nodes, link(state)->hash, rowH, reserve, empty(state)->node, into (the node the list goes in; default el)}
   function pagedHost(el, o) {
@@ -87,13 +96,15 @@
       var rows = o.rows(st);
       if (!rows.length) { if (o.empty) host.appendChild(o.empty(st)); return; }
       var top = host.getBoundingClientRect().top + 2, pb = parseFloat(getComputedStyle(el).paddingBottom) || 0;
-      var per = Math.max(o.minPer || 3, Math.min(40, Math.floor((el.clientHeight - pb - top - reserve) / rowH)));
+      var box = h('div', { 'data-role': 'list' }), rh = rowH;
+      host.appendChild(box);
+      if (MX.textScale() > 1) rh = tallest(box, rows);
+      var per = Math.max(o.minPer || 3, Math.min(40, Math.floor((el.clientHeight - pb - top - reserve) / rh)));
       if (MX.Device.isWide() && !o.single) per *= 2;       // two columns on the wide layout (a list of tall rows, o.single, keeps one)
       var pages = Math.max(1, Math.ceil(rows.length / per));
       st.p = MX.clamp(parseInt(st.p, 10) || 1, 1, pages);
-      var box = h('div', { 'data-role': 'list', 'data-per': per });
+      box.setAttribute('data-per', per);
       rows.slice((st.p - 1) * per, st.p * per).forEach(function (r) { box.appendChild(r); });
-      host.appendChild(box);
       fitTitles(box);
       if (pages > 1) {
         host.appendChild(h('div', { class: 'pager', 'data-role': 'pager' }, [
@@ -274,5 +285,5 @@
     }).catch(function () { /* the text title stays */ });
   }
 
-  Object.assign(U, { GITHUB_URL: GITHUB_URL, assign: assign, H: H, libScript: libScript, TS: TS, xh: xh, byline: byline, catCrumbs: catCrumbs, dateOf: dateOf, lrow: lrow, titleButton: titleButton, fitTitles: fitTitles, pctOf: pctOf, exportBtn: exportBtn, startButton: startButton, startLabel: startLabel, progressMeta: progressMeta, sectionButtons: sectionButtons, sectionMeta: sectionMeta, scriptOf: scriptOf, dedFor: dedFor, beginCopy: beginCopy, chantButton: chantButton, refineTitle: refineTitle });
+  Object.assign(U, { GITHUB_URL: GITHUB_URL, assign: assign, H: H, libScript: libScript, TS: TS, xh: xh, byline: byline, catCrumbs: catCrumbs, dateOf: dateOf, lrow: lrow, titleButton: titleButton, fitTitles: fitTitles, tallest: tallest, pctOf: pctOf, exportBtn: exportBtn, startButton: startButton, startLabel: startLabel, progressMeta: progressMeta, sectionButtons: sectionButtons, sectionMeta: sectionMeta, scriptOf: scriptOf, dedFor: dedFor, beginCopy: beginCopy, chantButton: chantButton, refineTitle: refineTitle });
 })();

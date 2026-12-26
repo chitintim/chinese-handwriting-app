@@ -181,7 +181,14 @@
       rItems.slice(0, WIDE_CARDS).forEach(function (c, i) { rRows.appendChild(resumeRow(c, true, i === 0)); });
       fItems.slice(0, WIDE_CARDS).forEach(function (f, i) { var r = favRow(f, true, redraw, i === 0 && !rItems.length); if (r) fRows.appendChild(r); });
     } else if (rItems.length || fItems.length) {
-      var total = Math.max(0, Math.floor(left / ((MX.Device.isPhone() ? 132 : CROW_H) + xh()))), a = 0, b = 0, progress = true;
+      var resume = function (c, i) { return resumeRow(c, true, i === 0); }, fav = function (f, i) { return favRow(f, true, redraw, i === 0 && !rItems.length); };
+      var rowH = (MX.Device.isPhone() ? 132 : CROW_H) + xh(), rBuilt = null, fBuilt = null;
+      if (MX.textScale() > 1) {       // 介面字大小: as many as fit at the height the rows really have
+        rBuilt = rItems.slice(0, SHELF_MAX).map(resume);
+        fBuilt = fItems.slice(0, SHELF_MAX).map(fav);
+        rowH = Math.max(rRows ? U.tallest(rRows, rBuilt) : 0, fRows ? U.tallest(fRows, fBuilt.filter(Boolean)) : 0) || rowH;
+      }
+      var total = Math.max(0, Math.floor(left / rowH)), a = 0, b = 0, progress = true;
       if (rItems.length) a = 1;
       if (fItems.length) b = 1;
       total -= a + b;
@@ -190,9 +197,9 @@
         if (a < rItems.length && a < SHELF_MAX && total > 0) { a++; total--; progress = true; }
         if (b < fItems.length && b < SHELF_MAX && total > 0) { b++; total--; progress = true; }
       }
-      rItems.slice(0, a).forEach(function (c, i) { rRows.appendChild(resumeRow(c, true, i === 0)); });
+      rItems.slice(0, a).forEach(function (c, i) { rRows.appendChild(rBuilt ? rBuilt[i] : resume(c, i)); });
       fItems.slice(0, b).forEach(function (f, i) {
-        var r = favRow(f, true, redraw, i === 0 && !rItems.length);
+        var r = fBuilt ? fBuilt[i] : fav(f, i);
         if (r) fRows.appendChild(r);
       });
     }

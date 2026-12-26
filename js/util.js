@@ -407,6 +407,14 @@
   MX.overlay = function (el, onClose) {
     return openDialog({ el: el, bg: el, onClose: onClose }, el);
   };
+  // 介面字大小 (settings.textSize): <html data-ts="l"|"xl"> sets --ts (css). index.html reads the mirror in localStorage before the first paint.
+  var TEXT_SCALE = { l: 1.15, xl: 1.3 };
+  MX.textScale = function () { return TEXT_SCALE[document.documentElement.getAttribute('data-ts')] || 1; };
+  MX.applyTextSize = function (v) {
+    var de = document.documentElement;
+    if (TEXT_SCALE[v]) de.setAttribute('data-ts', v); else de.removeAttribute('data-ts');
+    try { if (TEXT_SCALE[v]) localStorage.setItem('mx:textSize', v); else localStorage.removeItem('mx:textSize'); } catch (e) { /* no storage */ }
+  };
   MX.sheet = function (o) {
     var body = h('div', { class: 'sheetbody' }), m;
     (Array.isArray(o.body) ? o.body : [o.body]).forEach(function (n) { if (n) body.appendChild(typeof n === 'string' ? h('p', { text: n }) : n); });

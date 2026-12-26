@@ -82,7 +82,7 @@
     if (total > room) {
       // does not fit: a button below the sentences, the sentences from `from` on as far as they fit (at least one)
       foot = h('div', { class: 'bfoot' }, [h('button', { type: 'button', class: 'bmore', 'data-act': 'bai-more', onclick: function () {
-        if (again) o.onMore(from, Math.min(off + Math.max(room - 30, 20), hs[from] - room));
+        if (again) o.onMore(from, Math.min(off + Math.max(room - Math.round(30 * MX.textScale()), Math.round(20 / MX.textScale())), hs[from] - room));
         else o.onMore(wrap ? 0 : from + count, 0);
       } })]);
       el.appendChild(foot);
