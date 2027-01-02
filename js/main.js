@@ -32,7 +32,7 @@
     var q = '', i = raw.indexOf('?');
     if (i >= 0) { q = raw.slice(i + 1); raw = raw.slice(0, i); }
     var parts = raw.split('/').filter(Boolean).map(decodeURIComponent);
-    return { name: parts[0] || 'home', arg: parts[1] || '', arg2: parts[2] || '', query: q };
+    return { name: parts[0] || 'home', arg: parts[1] || '', arg2: parts[2] || '', arg3: parts[3] || '', query: q };
   }
   function teardown() {
     MX.nav.leave();
@@ -65,7 +65,7 @@
       MX.nav.amend(location.pathname + location.search + '#/');
     }
     current = r.name;
-    var key = [r.name, r.arg, r.arg2].join('/'), fresh = shownKey !== null && key !== shownKey, pending = null;
+    var key = [r.name, r.arg, r.arg2].concat(r.arg3 ? [r.arg3] : []).join('/'), fresh = shownKey !== null && key !== shownKey, pending = null;
     shownKey = key;
     MX.nav.enter(key);
     try {
@@ -82,6 +82,9 @@
         case 'chant':
           if (!r.arg) MX.Chant.list(el);
           else if (r.arg === 'name') guard(el, pending = MX.Chant.counter(el, r.arg2));
+          else if (r.arg === 'item') guard(el, pending = MX.Chant.reader(el, 'item:' + r.arg2));
+          else if (r.arg === 'service' && !r.arg3) MX.Chant.service(el, r.arg2);
+          else if (r.arg === 'service') guard(el, pending = MX.Chant.reader(el, 'service:' + r.arg2, r.arg3));
           else guard(el, pending = MX.Chant.reader(el, r.arg, r.arg2));
           break;
         case 'settings': MX.Screens.settings(el, r.arg); break;       // #/settings/<section>: opens at that section

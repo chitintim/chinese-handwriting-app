@@ -120,6 +120,9 @@
     notesBai: {},            // {textId: true}: texts with a 白話 file library/notes/bai/<id>.json (manifest `bai: true`)
     chantIdx: {},            // {textId: true}: texts with readings, library/chant/<id>.json
     chantRites: false,       // library/chant/rites.json exists
+    chantOwn: {},            // {textId: {id, kind, title, chars, sections: [[id, chars]]}}: the texts that are only chanted
+    chantServices: false,    // library/chant/services.json exists
+    chantFailed: false,      // the manifest could not be loaded: the chant screens say so and offer 重試
     dual: dual,
 
     load: async function () {
@@ -149,12 +152,14 @@
     },
     // ---- 誦經 (docs/CHANT.md): library/chant/manifest.json (written by the build) lists the texts with readings and says whether rites.json exists
     loadChantManifest: async function () {
-      L.chantIdx = {}; L.chantRites = false; chantCache = {};
+      L.chantIdx = {}; L.chantRites = false; L.chantOwn = {}; L.chantServices = false; L.chantFailed = false; chantCache = {};
       try {
         var m = await fetchJson('library/chant/manifest.json');
         (m && m.texts || []).forEach(function (t) { if (t && t.id) L.chantIdx[t.id] = true; });
         L.chantRites = !!(m && m.rites);
-      } catch (e) { L.chantIdx = {}; L.chantRites = false; }
+        (m && m.own || []).forEach(function (t) { if (t && t.id) L.chantOwn[t.id] = t; });
+        L.chantServices = !!(m && m.services);
+      } catch (e) { L.chantIdx = {}; L.chantRites = false; L.chantOwn = {}; L.chantServices = false; L.chantFailed = true; }
     },
     hasChant: function (textId) { return !!L.chantIdx[textId]; },
     chantIds: function () { return Object.keys(L.chantIdx); },
@@ -169,6 +174,18 @@
       if (!L.chantRites) return null;
       if (!chantCache['rites']) chantCache['rites'] = await fetchJson('library/chant/rites.json');
       return chantCache['rites'];
+    },
+    // a text that is only chanted (library/chant/texts/<id>.json, listed in the manifest's `own`)
+    getChantText: async function (id) {
+      var k = 'own:' + id;
+      if (!chantCache[k]) chantCache[k] = await fetchJson('library/chant/texts/' + encodeURIComponent(id) + '.json');
+      return chantCache[k];
+    },
+    // the 法會 of library/chant/services.json, [] without that file
+    getServices: async function () {
+      if (!L.chantServices) return [];
+      if (!chantCache['services']) chantCache['services'] = await fetchJson('library/chant/services.json');
+      return chantCache['services'].services || [];
     },
     // true when a 解說 exists for the section (sectionId omitted: for any section of the text)
     hasNotes: function (textId, sectionId) {

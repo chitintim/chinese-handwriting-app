@@ -1078,8 +1078,8 @@
  "ukai": {
   "simp": {
    "broad": true,
-   "bytes": 6528504,
-   "chars": 15531,
+   "bytes": 6538776,
+   "chars": 15534,
    "chunks": [
     {
      "bytes": 74108,
@@ -1103,6 +1103,12 @@
      "bytes": 89072,
      "file": "MoUKaiSC-95-eee60a54.woff2",
      "n": 287,
+     "ui": true
+    },
+    {
+     "bytes": 5072,
+     "file": "MoUKaiSC-97-3978aeb2.woff2",
+     "n": 3,
      "ui": true
     },
     {
@@ -1570,6 +1576,12 @@
      "bytes": 4852,
      "file": "MoUKaiSC-96-82cd3a72.woff2",
      "n": 2
+    },
+    {
+     "add": true,
+     "bytes": 5200,
+     "file": "MoUKaiSC-98-bb24fd34.woff2",
+     "n": 3
     }
    ],
    "family": "MoUKai SC",
@@ -1578,8 +1590,8 @@
   },
   "trad": {
    "broad": true,
-   "bytes": 6555516,
-   "chars": 15512,
+   "bytes": 6566996,
+   "chars": 15516,
    "chunks": [
     {
      "bytes": 73744,
@@ -1609,6 +1621,12 @@
      "bytes": 41684,
      "file": "MoUKaiTC-95-24b5ad67.woff2",
      "n": 101,
+     "ui": true
+    },
+    {
+     "bytes": 5548,
+     "file": "MoUKaiTC-97-75993cd2.woff2",
+     "n": 4,
      "ui": true
     },
     {
@@ -2071,6 +2089,12 @@
      "bytes": 4484,
      "file": "MoUKaiTC-96-73a8730a.woff2",
      "n": 1
+    },
+    {
+     "add": true,
+     "bytes": 5932,
+     "file": "MoUKaiTC-98-2cf55efd.woff2",
+     "n": 4
     }
    ],
    "family": "MoUKai TC",
@@ -2081,8 +2105,8 @@
  "wk": {
   "simp": {
    "broad": false,
-   "bytes": 1599452,
-   "chars": 5389,
+   "bytes": 1618600,
+   "chars": 5441,
    "chunks": [
     {
      "bytes": 73252,
@@ -2214,6 +2238,12 @@
      "bytes": 71136,
      "file": "MoKaiSC-25-2a9c54e4.woff2",
      "n": 206
+    },
+    {
+     "add": true,
+     "bytes": 19148,
+     "file": "MoKaiSC-26-b5bab7fd.woff2",
+     "n": 52
     }
    ],
    "family": "MoKai SC",
@@ -2222,8 +2252,8 @@
   },
   "trad": {
    "broad": false,
-   "bytes": 2073504,
-   "chars": 5524,
+   "bytes": 2097872,
+   "chars": 5582,
    "chunks": [
     {
      "bytes": 74468,
@@ -2391,6 +2421,12 @@
      "bytes": 42664,
      "file": "MoKaiTC-32-85506f26.woff2",
      "n": 124
+    },
+    {
+     "add": true,
+     "bytes": 24368,
+     "file": "MoKaiTC-33-176bd12a.woff2",
+     "n": 58
     }
    ],
    "family": "MoKai TC",

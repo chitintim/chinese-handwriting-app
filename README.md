@@ -123,13 +123,15 @@ Home is a bookshelf: **continue writing** (jumps to your first empty cell), **fa
 82 of the 85 texts have per-section notes: summary, plain-language translation, key lines, glossary, background. The 圓滿完成 screen offers them when you finish a section. **旁邊顯示** puts the plain-language text, or the summary and glossary, beside the writing area. The notes are AI-assisted, for study only.
 
 ### Chanting 誦經 · 念佛
-For reading aloud, no writing: the black 誦經 button on the home screen, or 誦讀 on a sutra's page. Tap a sutra and go.
+For reading aloud, no writing: the black 誦經 button on the home screen, or 誦讀 on a sutra's page. Tap and go; 繼續 on top goes back to where you were.
+- **What there is:** 經: 心經, 金剛經, 阿彌陀經, 普門品, 地藏菩薩本願經. 咒: 大悲咒, 往生咒, 滅定業真言, 七佛滅罪真言, 藥師灌頂真言. 讚偈: 爐香讚, 開經偈, 三皈依, 迴向偈, 四弘誓願, 普賢十大願, 地藏讚 and others. 念佛: nine names.
+- **法會與功課:** 三時繫念 (中峰國師), a 誦經 session (地藏經 and 金剛經), 燄口跟念, 靈前念誦 and 每日念佛, run step by step without going back to the list; 目錄 reaches every step and 品. The officiant's part (法師) is set smaller and can be folded away; short cues are in brackets. The wording follows published editions: a temple's own book may differ, so follow it and whoever leads there.
 - **Easy to read:** large type (24 to 120 px, A− / A+ always on screen), vertical or horizontal, 繁 or 简. A phrase is never cut by the end of a line or page unless it is longer than one.
 - **Easy to flip:** tap, swipe, volume keys or big buttons; the footer shows the first phrase of the next page, so your voice can go on while the screen turns. Optional automatic page turning at your own pace.
-- **Readings:** 粵拼 or 拼音 beside the difficult characters (般若, 南無 …), all of them, or none. They were compiled with AI help and compared with published texts where we found any; the Cantonese of the two mantras has no such source. Please report mistakes.
+- **Readings:** 粵拼 or 拼音 beside the difficult characters (般若, 南無 …), all of them, or none. They were compiled with AI help and compared with published texts where we found any; the Cantonese of the mantras and much of the Mandarin of the lesser-used ones have no such source. Please report mistakes.
 - **Rounds** (1 to 108, or unlimited), optional opening and closing verses (開經偈, 回向偈 …), your place and your tally per sutra.
 - **Dedicate it to someone (迴向給):** optional. With a name, the last page is the 迴向偈 and 「迴向○○○，往生淨土」, and the 念佛 counter shows it too. Chanting keeps its own name: it starts as the one in 設定, and changing it here does not change what your sutra copies are signed with.
-- **念佛 counter:** a Buddha's or bodhisattva's name in very large type; tap anywhere to count, 108 to a round.
+- **念佛 counter:** a Buddha's or bodhisattva's name in very large type; tap anywhere to count, 108 to a round, or for 10, 20 or 30 minutes by the clock.
 
 ### Stroke order 筆順
 Double-tap a cell with a finger (tablet, pen mode only, with palm rejection; 設定 → 進階選項 → 雙擊看筆順), or press the 筆順 button. A popup shows a coarse, e-ink-friendly 4-step animation with stroke numbers and direction arrows; replay, step and speed controls included. Data comes from hanzi-writer-data and follows the **mainland standard**, so some Traditional characters may differ from the Taiwan standard. A few rare characters (mostly 詩經 and 楚辭 variants) have no data and show 「找不到筆順資料」.
@@ -279,6 +281,7 @@ android/             Android WebView shell source (Gradle, Java; package com.chi
 |---|---|
 | **App code** | All rights reserved for now; license to be decided by the author. |
 | **Texts** | Classical originals are public domain, transcribed from zh.wikisource (whose site content has its own CC BY-SA terms, see [zh.wikisource.org](https://zh.wikisource.org)). Each text file's `source` and `license` fields record provenance. |
+| **Chanted texts** (`library/chant/`) | Classical originals are public domain; transcribed from zh.wikisource and checked against [CBETA](https://www.cbeta.org) electronic texts (used non-commercially, under CBETA's terms). Modern wording written for the app is marked so in its `source` field. |
 | **Notes** (`library/notes/`, English: `library/notes/en/`) | AI-assisted, drawing on standard commentaries, for study only (stated in the files). The English translations were checked against the public-domain versions of James Legge, Herbert A. Giles, William Gemmell and Samuel Beal. License: **TBD by the author**. |
 | **文鼎 PL 中楷** AR PL UKai | Arphic Public License, (c) 1999 Arphic Technology Co., Ltd. Modified (reduced subset, renamed MoUKai). Source: [freedesktop.org CJKUnifonts](http://www.freedesktop.org/wiki/Software/CJKUnifonts). License text: `library/fonts/ARPHICPL.txt` |
 | **全字庫正楷體** TW-Kai | Taiwan Ministry of Digital Affairs; dual-licensed (Open Government Data License v1 / SIL OFL 1.1). Used here under **SIL OFL 1.1**: `library/fonts/OFL-TWKai.txt` |
@@ -294,6 +297,7 @@ Fonts are subsets with only the needed characters, renamed MoUKai / MoTWKai / Mo
 
 From the [Releases](https://github.com/chitintim/chinese-handwriting-app/releases) tags.
 
+- **v0.17.0** **More to chant**: 地藏菩薩本願經 (13 品) and the 三時繫念 service; ready-made sessions (法會與功課) that run step by step; praises, verses and mantras by themselves; the officiant's part shown apart and foldable; 念佛 by the clock (10, 20 or 30 minutes). The wording follows published editions; a temple's own book may differ, so follow it and whoever leads there.
 - **v0.16.0** **Larger interface text**: 設定 has a new 介面字大小 (標準 / 大 / 特大) for menus, buttons, lists and notes, for readers who need them bigger; the writing page, your ink and saved pictures stay exactly as they were.
 - **v0.15.0** **A simpler app**: far fewer options in view; 開始 goes straight to writing; a copy is finished only when you press 完成, then offers the next chapter, saving an image and a dedication; one button bar with everything else under 更多; cleared writing can be brought back; an update that cannot finish leaves the old version working; your settings survive a slow start and restoring a backup keeps this device's screen settings; finger writing is never removed by itself; the Back button closes what is open; finished work keeps its own signature and brush whatever you change later; chanting has its own dedication name and larger type on phones; backups are now 備份全部 / 從備份還原; and the app opens with much less to download.
 - **v0.14.0** **迴向給**: enter a name and the merit is dedicated in one line, 「迴向○○○往生淨土」 (or 福慧增長): in the 落款 of a sutra you copy, and after the 迴向偈 when you finish chanting. Each copy keeps its own; the name stays on your device. The home card can be folded to one line (收起 / 展開), and stays that way.
